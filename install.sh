@@ -3,8 +3,8 @@
 set -euo pipefail
 
 install_pado() {
-    local base='https://github.com/chpark-ML/pado/releases/download/v1.3.0'
-    local expected='246b0c045eab9f042b8fa5f6e4a15c1aadab4bae3624f88b6b683627353f846c'
+    local base='https://github.com/chpark-ML/pado/releases/download/v1.4.0'
+    local expected='23a85443a10f45d8e9a1dfc7656ee78b018e408f6e7e564e884e236473abb4b8'
     local root="${PADO_INSTALL_DIR:-$HOME/Applications}"
     local app="$root/Pado.app"
     if [[ $(uname -s) != Darwin || $(sw_vers -productVersion | cut -d. -f1) -lt 14 ]]; then
@@ -37,7 +37,7 @@ install_pado() {
         fi
         return 1
     fi
-    echo "Installed Pado 1.3.0 at $app"
+    echo "Installed Pado 1.4.0 at $app"
     if [[ ${PADO_NO_LAUNCH:-0} != 1 ]]; then /usr/bin/open "$app" --args --show; fi
 }
 
