@@ -17,6 +17,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Test the public PowerShell command and update
+        timeout-minutes: 3
         shell: powershell
         env:
           PADO_NO_LAUNCH: '1'
@@ -25,11 +26,17 @@ jobs:
           $link = Join-Path ([Environment]::GetFolderPath('Programs')) 'Pado.lnk'
           $url = "https://raw.githubusercontent.com/$env:GITHUB_REPOSITORY/$env:GITHUB_SHA/install.ps1"
           foreach ($pass in 1..2) {
-            $log = curl.exe -fsSL --retry 3 $url | Out-String | Invoke-Expression
+            Write-Host "Installation pass $pass"
+            $log = curl.exe -fsSL --max-time 30 --retry 2 $url | Out-String | Invoke-Expression
+            Write-Host $log
             if ($LASTEXITCODE -ne 0 -or !($log -match 'Installed Pado') -or !(Test-Path $exe) -or !(Test-Path $link)) {
               throw "Installer failed on pass $pass. $log"
             }
           }
-          New-Item -ItemType Directory -Force .build | Out-Null
-          $result = Start-Process -FilePath $exe -ArgumentList '--self-test' -NoNewWindow -Wait -PassThru
-          if ($result.ExitCode -ne 0) { throw "Smoke test failed with code $($result.ExitCode)" }
+      - name: Verify installed executable and audio banks
+        shell: python
+        run: |
+          import os, pathlib, subprocess
+          pathlib.Path(".build").mkdir(exist_ok=True)
+          exe = pathlib.Path(os.environ["LOCALAPPDATA"]) / "Programs/Pado/Pado.exe"
+          subprocess.run([exe, "--self-test"], timeout=30, check=True)

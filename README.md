@@ -10,7 +10,7 @@ macOS 메뉴바와 Windows 시스템 트레이에서 키보드 타건음을 재�
 
 ## 설치
 
-기존 Pado가 실행 중이면 먼저 종료하세요. 두 설치 스크립트는 관리자 권한 없이 [1.1.0 릴리스](https://github.com/chpark-ML/pado/releases/tag/v1.1.0) 파일을 내려받고 SHA-256을 대조한 뒤 설치합니다. macOS는 로컬 서명이며 공증되지 않았고 Windows 실행 파일은 서명되지 않았습니다. 실행 전에 [macOS 스크립트](install.sh)와 [Windows 스크립트](install.ps1)를 확인할 수 있습니다.
+기존 Pado가 실행 중이면 먼저 종료하세요. 두 설치 스크립트는 관리자 권한 없이 [1.2.0 릴리스](https://github.com/chpark-ML/pado/releases/tag/v1.2.0) 파일을 내려받고 SHA-256을 대조한 뒤 설치합니다. macOS는 로컬 서명이며 공증되지 않았고 Windows 실행 파일은 서명되지 않았습니다. 실행 전에 [macOS 스크립트](install.sh)와 [Windows 스크립트](install.ps1)를 확인할 수 있습니다.
 
 ### macOS 14 이상 · Apple Silicon 및 Intel
 
@@ -20,7 +20,7 @@ macOS 메뉴바와 Windows 시스템 트레이에서 키보드 타건음을 재�
 curl -fsSL https://raw.githubusercontent.com/chpark-ML/pado/main/install.sh | bash
 ```
 
-처음 실행할 때 **입력 모니터링**을 허용하세요. 업데이트 후 권한을 다시 요청받으면 시스템 설정에서 기존 항목을 제거한 후 새 앱을 추가하세요. [macOS ZIP 직접 받기](https://github.com/chpark-ML/pado/releases/download/v1.1.0/Pado-macOS.zip)
+처음 실행할 때 **입력 모니터링**을 허용하세요. 업데이트 후 권한을 다시 요청받으면 시스템 설정에서 기존 항목을 제거한 후 새 앱을 추가하세요. [macOS ZIP 직접 받기](https://github.com/chpark-ML/pado/releases/download/v1.2.0/Pado-macOS.zip)
 
 ### Windows 10 · 11 x64
 
@@ -30,7 +30,7 @@ PowerShell에서 실행하면 `%LOCALAPPDATA%\Programs\Pado`에 설치되고 시
 curl.exe -fsSL https://raw.githubusercontent.com/chpark-ML/pado/main/install.ps1 | Out-String | Invoke-Expression
 ```
 
-[Windows ZIP 직접 받기](https://github.com/chpark-ML/pado/releases/download/v1.1.0/Pado-Windows-x64.zip)로 설치 없이 실행할 수도 있습니다. 압축을 풀고 `Pado.exe`를 여세요.
+[Windows ZIP 직접 받기](https://github.com/chpark-ML/pado/releases/download/v1.2.0/Pado-Windows-x64.zip)로 설치 없이 실행할 수도 있습니다. 압축을 풀고 `Pado.exe`를 여세요.
 
 - ‘−’ 또는 Esc로 창을 숨깁니다. 시스템 트레이의 Pado 아이콘을 클릭하면 다시 열립니다.
 - 설정 또는 트레이 우클릭 메뉴에서 **백그라운드에서 재생**과 **보조 키 소리**를 변경합니다. 완전히 닫으려면 **종료**를 선택합니다.

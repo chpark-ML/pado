@@ -4,8 +4,8 @@
     if (-not [Environment]::Is64BitOperatingSystem -or [Environment]::OSVersion.Version.Major -lt 10) {
         throw 'Pado requires 64-bit Windows 10 or newer.'
     }
-    $url = 'https://github.com/chpark-ML/Pado/releases/download/v1.1.0/Pado-Windows-x64.zip'
-    $digest = '67457e00d8410194ea2fe82c13e37c76e1169bce8d2fce917c2034fd377d9220'
+    $url = 'https://github.com/chpark-ML/pado/releases/download/v1.2.0/Pado-Windows-x64.zip'
+    $digest = '1fe041fb61018cf63cfced39e981924039894df51bb7701c61c87675c1fd58c2'
     $root = Join-Path $env:LOCALAPPDATA 'Programs'
     $app = Join-Path $root 'Pado'
     $exe = Join-Path $app 'Pado.exe'
@@ -22,13 +22,13 @@
     $new = Join-Path $tmp 'unpacked'
     New-Item -ItemType Directory -Force -Path $tmp | Out-Null
     try {
-        & curl.exe -fsSL --proto '=https' --proto-redir '=https' --retry 3 $url -o $zip
+        & curl.exe -fsSL --proto '=https' --proto-redir '=https' --connect-timeout 12 --max-time 90 --retry 2 $url -o $zip
         if ($LASTEXITCODE -ne 0 -or (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $digest) {
             throw 'Pado download or checksum failed.'
         }
         Expand-Archive -LiteralPath $zip -DestinationPath $new
         if (!(Test-Path -LiteralPath (Join-Path $new 'Pado.exe') -PathType Leaf)) { throw 'Missing Pado.exe' }
-        Set-Content -LiteralPath (Join-Path $new '.pado-install') -Value '1.1.0'
+        Set-Content -LiteralPath (Join-Path $new '.pado-install') -Value '1.2.0'
         if (Test-Path -LiteralPath $app) { Move-Item -LiteralPath $app -Destination $old }
         try { Move-Item -LiteralPath $new -Destination $app }
         catch {
@@ -41,7 +41,7 @@
         $shortcut.TargetPath = $exe
         $shortcut.WorkingDirectory = $app
         $shortcut.Save()
-        Write-Output "Installed Pado 1.1.0 at $app"
+        Write-Output "Installed Pado 1.2.0 at $app"
         if ($env:PADO_NO_LAUNCH -ne '1') { Start-Process -FilePath $exe }
     } finally {
         if (!(Test-Path -LiteralPath $old)) { Remove-Item -LiteralPath $tmp -Force -Recurse }

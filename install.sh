@@ -3,8 +3,8 @@
 set -euo pipefail
 
 install_pado() {
-    local base='https://github.com/chpark-ML/Pado/releases/download/v1.1.0'
-    local expected='34f67915c6fefe12381a92e5579d5414db0052f92ec95768892fd53a753d611a'
+    local base='https://github.com/chpark-ML/pado/releases/download/v1.2.0'
+    local expected='024dc016d21418370683ae879a6433804a856eb40c3fdaa1476f346d1ab309b4'
     local root="${PADO_INSTALL_DIR:-$HOME/Applications}"
     local app="$root/Pado.app"
     if [[ $(uname -s) != Darwin || $(sw_vers -productVersion | cut -d. -f1) -lt 14 ]]; then
@@ -22,7 +22,7 @@ install_pado() {
     fi
     work=$(mktemp -d "$root/.pado-install.XXXXXXXX")
     trap 'rm -rf -- "$work"' EXIT
-    curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 "$base/Pado-macOS.zip" -o "$work/Pado.zip"
+    curl -fsSL --proto '=https' --proto-redir '=https' --connect-timeout 12 --max-time 90 --retry 2 "$base/Pado-macOS.zip" -o "$work/Pado.zip"
     if [[ $(/usr/bin/shasum -a 256 "$work/Pado.zip" | cut -d' ' -f1) != "$expected" ]]; then
         echo 'Pado checksum mismatch.' >&2
         return 1
@@ -37,7 +37,7 @@ install_pado() {
         fi
         return 1
     fi
-    echo "Installed Pado 1.1.0 at $app"
+    echo "Installed Pado 1.2.0 at $app"
     if [[ ${PADO_NO_LAUNCH:-0} != 1 ]]; then /usr/bin/open "$app" --args --show; fi
 }
 
