@@ -6,9 +6,9 @@ extern "C" {
 #endif
 
 // Everything both apps, the tests and the demo agree on about how Pado sounds.
-// Adding a preset: append a row to the table in Presets.c, add Resources/<name>.bank
-// and raise PADO_BANK_COUNT. Bank indices are saved in user settings, so never
-// reorder or remove rows.
+// Adding a preset: append a row to the table in Presets.c, place its index in
+// display_order there, add Resources/<name>.bank and raise PADO_BANK_COUNT. Bank
+// indices are saved in user settings, so never reorder or remove rows.
 
 typedef struct {
     const char *name;                   // display name and bank file name, Resources/<name>.bank
