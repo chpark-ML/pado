@@ -10,17 +10,17 @@ macOS 메뉴바와 Windows 시스템 트레이에서 키보드 타건음을 재�
 
 ## 설치
 
-기존 Pado가 실행 중이면 먼저 종료하세요. 두 설치 스크립트는 관리자 권한 없이 [1.3.0 릴리스](https://github.com/chpark-ML/pado/releases/tag/v1.3.0) 파일을 내려받고 SHA-256을 대조한 뒤 설치합니다. macOS는 로컬 서명이며 공증되지 않았고 Windows 실행 파일은 서명되지 않았습니다. 실행 전에 [macOS 스크립트](install.sh)와 [Windows 스크립트](install.ps1)를 확인할 수 있습니다.
+**업데이트 전에는 Pado를 종료하세요.** 기존 음색과 음량 설정은 유지됩니다. 두 설치 스크립트는 관리자 권한 없이 [1.4.0 릴리스](https://github.com/chpark-ML/pado/releases/tag/v1.4.0) 파일을 내려받고 SHA-256을 대조한 뒤 설치합니다. macOS는 로컬 서명이며 공증되지 않았고 Windows 실행 파일은 서명되지 않았습니다. 실행 전에 [macOS 스크립트](install.sh)와 [Windows 스크립트](install.ps1)를 확인할 수 있습니다.
 
 ### macOS 14 이상 · Apple Silicon 및 Intel
 
-터미널에서 실행하면 `~/Applications/Pado.app`에 설치됩니다.
+터미널에서 한 줄을 실행하면 `~/Applications/Pado.app`에 설치하고 앱을 엽니다. Xcode나 개발자 계정은 필요하지 않습니다.
 
 ```sh
 curl -fsSL https://github.com/chpark-ML/pado/releases/latest/download/install.sh | bash
 ```
 
-처음 실행할 때 **입력 모니터링**을 허용하세요. 업데이트 후 다른 앱에서 소리가 나지 않으면 [입력 모니터링 권한 복구 방법](#macos에서-입력-모니터링-권한-복구)을 확인하세요. [macOS ZIP 직접 받기](https://github.com/chpark-ML/pado/releases/download/v1.3.0/Pado-macOS.zip)
+다른 앱에서 타건음을 들으려면 **입력 모니터링**을 허용하세요. Pado 안에서만 미리 듣는 데는 권한이 필요하지 않습니다. 업데이트 후 다른 앱에서 소리가 나지 않으면 [입력 모니터링 권한 복구 방법](#macos에서-입력-모니터링-권한-복구)을 확인하세요. [macOS ZIP 직접 받기](https://github.com/chpark-ML/pado/releases/download/v1.4.0/Pado-macOS.zip)
 
 ### Windows 10 · 11 x64
 
@@ -30,49 +30,44 @@ PowerShell에서 실행하면 `%LOCALAPPDATA%\Programs\Pado`에 설치되고 시
 curl.exe -fsSL https://github.com/chpark-ML/pado/releases/latest/download/install.ps1 | Out-String | Invoke-Expression
 ```
 
-[Windows ZIP 직접 받기](https://github.com/chpark-ML/pado/releases/download/v1.3.0/Pado-Windows-x64.zip)로 설치 없이 실행할 수도 있습니다. 압축을 풀고 `Pado.exe`를 여세요.
+[Windows ZIP 직접 받기](https://github.com/chpark-ML/pado/releases/download/v1.4.0/Pado-Windows-x64.zip)로 설치 없이 실행할 수도 있습니다. 압축을 풀고 `Pado.exe`를 여세요.
 
 - ‘−’ 또는 Esc로 창을 숨깁니다. 시스템 트레이의 Pado 아이콘을 클릭하면 다시 열립니다.
 - 설정 또는 트레이 우클릭 메뉴에서 **백그라운드에서 재생**을 변경합니다. Shift, Ctrl, Alt, Windows 키도 소리가 납니다. 완전히 닫으려면 **종료**를 선택합니다.
 - Windows에서는 Python 3와 64비트 MinGW-w64의 `gcc`, `g++`, `windres`가 PATH에 있을 때 저장소 루트에서 `python Windows/build.py --test`로 빌드합니다. 결과물은 `dist/Pado-Windows-x64.zip`입니다.
 - macOS에서 교차 컴파일하려면 `python3 Windows/build.py --llvm-bin /path/to/llvm-mingw/bin`을 사용합니다.
 
-## macOS에서 소스 빌드
+## macOS에서 사용하기
 
-Xcode Command Line Tools와 macOS 14 이상 SDK가 필요합니다. 음원과 아이콘은 저장소에 포함되어 있습니다.
-
-```sh
-git clone https://github.com/chpark-ML/pado.git
-cd pado
-./build.sh
-open dist/Pado.app
-```
-
-### macOS에서 사용하기
-
-1. 처음 실행하면 메뉴바 키보드 아이콘 아래에 패널이 열립니다.
+1. 처음 실행하면 메뉴바에 **키보드 연결** 안내가 열립니다. **입력 모니터링 설정 열기**를 눌러 Pado를 켭니다. macOS가 요청하면 **종료 및 다시 열기**를 선택하세요. 패널을 닫아도 Pado가 승인을 확인하고 자동으로 연결합니다.
+   - 권한을 허용하지 않고 먼저 소리를 들어보려면 **Pado 안에서만 사용**을 선택하세요. 나중에 **설정 → 백그라운드에서 재생**을 켜면 다시 안내를 볼 수 있습니다.
 2. 원하는 키캡을 선택하고 재생 버튼을 누릅니다. 패널을 열어 둔 채 직접 타이핑해도 됩니다. 음량, 음높이(반음 단위), 키를 뗄 때의 상대 음량과 스테레오 폭을 조절할 수 있습니다.
-3. 새로 설치하면 **백그라운드에서 재생**이 기본으로 켜져 있습니다. 이전 버전을 사용했다면 설정에서 이 스위치를 확인하세요. macOS의 **시스템 설정 → 개인정보 보호 및 보안 → 입력 모니터링**에서 Pado를 허용합니다. macOS가 요청하면 앱을 종료한 뒤 다시 실행합니다.
-4. Shift, Control, Option, Command, Caps Lock과 macOS가 전달하는 Fn 키에도 소리가 납니다. 메뉴바 아이콘을 우클릭하면 즉시 타건음을 켜거나 끕니다. 패널 아래쪽 왼쪽에는 재생 상태와 현재 Mac 출력 장치가 표시됩니다. 긴 장치 이름은 마우스를 올려 전체 이름을 확인하세요. 오른쪽에는 **설정**과 **종료** 버튼이 있습니다.
+3. Shift, Control, Option, Command, Caps Lock과 macOS가 전달하는 Fn 키에도 소리가 납니다. 메뉴바 아이콘을 우클릭하면 즉시 타건음을 켜거나 끕니다. 패널 아래쪽 왼쪽에는 재생 상태와 현재 Mac 출력 장치가 표시됩니다. 긴 장치 이름은 마우스를 올려 전체 이름을 확인하세요. 오른쪽에는 **설정**과 **종료** 버튼이 있습니다.
 
 ### macOS에서 블루투스 출력으로만 듣기
 
-소스 빌드에서 Pado의 **설정 → 블루투스 출력에서만 재생**을 켜세요. 기본값은 꺼짐입니다.
+패널 하단의 **설정 → 블루투스 출력에서만 재생**을 켜세요. 기본값은 꺼짐입니다. [설정 화면 보기](Docs/Settings.png)
 
 AirPods을 벗는 등 Mac의 기본 출력이 내장 스피커, 모니터, 유선 헤드폰 등으로 바뀌면 타건음과 미리 듣기가 멈추고 **블루투스 출력 대기 중**으로 표시됩니다. 블루투스 기기가 다시 기본 출력이 되면 다음 키부터 소리가 납니다. 직접 꺼 둔 타건음은 그대로 꺼져 있습니다.
 
 ### macOS에서 입력 모니터링 권한 복구
 
-업데이트나 재빌드로 Pado의 로컬 서명이 바뀌면 입력 모니터링 스위치가 켜져 있어도 macOS가 이전 서명을 기준으로 접근을 거부할 수 있습니다. **백그라운드에서 재생**이 켜져 있고 Pado를 다시 열어도 권한 안내가 계속 표시될 때 다음 절차를 따르세요.
+<details>
+<summary>처음 설치했을 때와 권한 복구가 필요할 때의 화면</summary>
 
-1. 패널 오른쪽 아래 전원 버튼으로 Pado를 종료합니다.
-2. 터미널에서 아래 명령으로 Pado의 입력 모니터링 권한만 초기화하고 설치본을 다시 엽니다. 시스템 설정의 삭제 버튼이 비활성화된 경우에도 사용할 수 있습니다. 직접 빌드했다면 앱 경로를 실제 실행할 파일로 바꾸세요.
+<img src="Docs/InputSetup.png" width="310" alt="Pado의 키보드 연결 안내와 Pado 안에서만 사용 버튼"> <img src="Docs/InputRecovery.png" width="310" alt="이전에 권한을 요청한 경우에 표시되는 권한 복구 버튼">
 
-   ```sh
-   tccutil reset ListenEvent local.pado.keys && open "$HOME/Applications/Pado.app" --args --background
-   ```
+</details>
 
-3. **시스템 설정 → 개인정보 보호 및 보안 → 입력 모니터링**에서 Pado를 허용하고, 요청이 뜨면 **종료 및 다시 열기**를 선택합니다. 패널 아래에 **모든 앱에서 재생 중**이 표시되는지 확인하세요.
+업데이트로 로컬 서명이 바뀌면 macOS에서 Pado의 권한을 다시 허용해야 할 수 있습니다. **설정 → 백그라운드에서 재생**이 켜져 있는지 확인한 다음, 패널 하단의 상태에 따라 진행하세요. 복구 후에는 macOS에서 직접 다시 승인해야 합니다. 목록에 Pado가 보이지 않으면 앱을 다시 열어 **입력 모니터링 설정 열기**를 선택하세요.
+
+| 패널에 표시된 상태 | 해결 방법 |
+| --- | --- |
+| 입력 모니터링 설정 | 하단 상태를 누르고 **입력 모니터링 설정 열기**를 선택하세요. **시스템 설정 → 개인정보 보호 및 보안 → 입력 모니터링**에서 Pado를 켜세요. 이미 켰는데도 연결되지 않으면 다시 안내 화면에서 **권한 복구 → 초기화 후 다시 요청**을 누르고 Pado를 다시 허용하세요. 이 작업은 Pado의 입력 모니터링 권한만 초기화합니다. |
+| 키보드 연결 확인 | 권한은 이미 허용되었습니다. **다시 연결하기**를 누르거나 Pado를 종료한 뒤 다시 여세요. |
+| 블루투스 출력 대기 중 | Mac의 출력을 블루투스 기기로 바꾸거나 **블루투스 출력에서만 재생**을 끄세요. |
+
+이전 버전에서 복구 버튼이 보이지 않으면 위의 설치 명령으로 1.4.0으로 업데이트하세요.
 
 ## 음량 조절
 
@@ -82,7 +77,7 @@ AirPods을 벗는 등 Mac의 기본 출력이 내장 스피커, 모니터, 유�
 
 ## 타건음이 늦게 들린다면
 
-블루투스 출력은 기기와 코덱에 따라 지연이 생깁니다. Pado는 시스템의 기본 출력 장치를 사용합니다. 지연이 크면 시스템 설정에서 유선 출력을 선택해 보세요. Windows에서는 장치가 지원하면 짧은 WASAPI 공유 모드 주기를 요청하고, 지원하지 않으면 표준 경로를 사용합니다.
+블루투스 출력은 기기와 코덱에 따라 지연이 생깁니다. Pado는 시스템의 기본 출력 장치를 사용합니다. 지연이 크면 macOS의 **블루투스 출력에서만 재생** 옵션을 끄고 시스템 설정에서 유선 출력을 선택해 보세요. Windows에서는 장치가 지원하면 짧은 WASAPI 공유 모드 주기를 요청하고, 지원하지 않으면 표준 경로를 사용합니다.
 
 `python3 Tools/onset.py`는 800개 누름 음원이 각 최대 진폭의 40%에 처음 도달하기까지 걸린 시간을 측정합니다. 키보드 하드웨어, 운영체제, 출력 장치 지연은 이 값에 포함되지 않습니다.
 
@@ -112,7 +107,28 @@ AirPods을 벗는 등 Mac의 기본 출력이 내장 스피커, 모니터, 유�
 
 기본 출력 장치를 사용합니다. 지연은 오디오 장치와 연결 방식에 따라 달라집니다. 비표준 키는 대체 음원이 재생되거나 소리가 나지 않을 수 있습니다. 길게 누를 때 키 반복은 무시합니다.
 
-## macOS 개발
+## macOS에서 소스 빌드
+
+Xcode Command Line Tools와 macOS 14 이상 SDK가 필요합니다. 음원과 아이콘은 저장소에 포함되어 있습니다.
+
+```sh
+git clone https://github.com/chpark-ML/pado.git
+cd pado
+./build.sh
+open dist/Pado.app
+```
+
+소스 빌드는 **Pado Source**로 표시됩니다. 1.4.0부터 일반 소스 빌드의 설정과 입력 모니터링 권한은 배포본과 분리됩니다. 처음 실행할 때 **Pado Source**를 별도로 허용하세요. 배포본과 소스 빌드를 동시에 실행하면 타건음이 겹칠 수 있습니다.
+
+| 빌드 | 앱 이름 | 번들 ID |
+| --- | --- | --- |
+| GitHub 릴리스 · `Tools/release-mac.sh` | Pado | `local.pado.keys` |
+| `./build.sh` | Pado Source | `local.pado.keys.source` |
+| `./build.sh --dev` | PadoDev | `local.pado.keys.dev` |
+
+각 앱의 권한 복구는 해당 번들 ID의 입력 모니터링에만 적용됩니다. 같은 종류의 앱을 여러 경로에 복사하면 번들 ID가 같으므로 권한이 분리되지 않습니다.
+
+### macOS 개발 및 테스트
 
 다음 명령으로 테스트를 실행합니다.
 
@@ -121,7 +137,7 @@ AirPods을 벗는 등 Mac의 기본 출력이 내장 스피커, 모니터, 유�
 ```
 
 - 빌드한 맥의 아키텍처에 맞춰 로컬 서명합니다. 공증된 배포판이 아닙니다. 다시 빌드한 뒤 입력 모니터링이 동작하지 않으면 [입력 모니터링 권한을 복구](#macos에서-입력-모니터링-권한-복구)하세요.
-- 테스트는 C 믹서와 프리셋 표, 1,600개 음원, 좌우 배치, 과부하 처리, 일시 정지, Windows 키 매핑과 클릭 영역, 실제 AVAudioEngine 오프라인 렌더링과 시작을 검사합니다. 새로 렌더링한 비교용 WAV가 `Pado-demo.wav`와 다르면 실패합니다. 소리를 의도적으로 바꿨다면 `./test.sh --update-demo`로 갱신합니다.
+- 권한 테스트는 가상의 승인·거절·초기화 응답으로 요청 순서와 자동 재연결을 검사하며 실제 권한을 변경하지 않습니다. 그 외에 C 믹서와 프리셋 표, 1,600개 음원, 좌우 배치, 과부하 처리, 일시 정지, Windows 키 매핑과 클릭 영역, 실제 AVAudioEngine 오프라인 렌더링과 시작을 검사합니다. 새로 렌더링한 비교용 WAV가 `Pado-demo.wav`와 다르면 실패합니다. 소리를 의도적으로 바꿨다면 `./test.sh --update-demo`로 갱신합니다.
 - 프리셋의 이름, 튜닝, 색, 표시 순서, 기본값과 데모 패턴은 두 앱과 테스트가 함께 읽는 `Core/Presets.c`에 있습니다. 프리셋을 추가하려면 표 끝에 행을 넣고 같은 파일의 `display_order`에 그 번호를 넣은 뒤, `Resources/<이름>.bank`를 추가하고 `Core/Mixer.h`의 `PADO_BANK_COUNT`를 올립니다. 저장된 설정이 행 번호를 쓰므로 기존 행의 순서는 바꾸지 않습니다.
 - `python3 Tools/prepare.py`는 원본을 다시 내려받아 PCM 음원 뱅크를 생성합니다. NumPy와 FFmpeg가 필요합니다. `Tools/icon.sh`는 SwiftUI 디자인에서 아이콘과 개발용 미리보기를 생성합니다.
 - `Tools/compiler.sh`는 `build.sh`와 유니버설 `dist/Pado-macOS.zip`을 만드는 `Tools/release-mac.sh`가 함께 쓰는 컴파일과 번들 단계를 정의합니다. 일부 Command Line Tools의 SwiftBridging 선언 중복을 감지하면 현재 빌드에만 가상 파일 오버레이를 적용합니다.

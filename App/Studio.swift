@@ -19,7 +19,13 @@ final class Studio: ObservableObject {
     @Published var playing = false
     @Published var pulse = false
     @Published var problem: String?
-    @Published var settings = false
+    enum Page { case instrument, settings, input }
+    @Published var page = Page.instrument
+    @Published private(set) var hasInputAccess = false
+    @Published private(set) var resettingAccess = false
+    @Published private(set) var accessError: String?
+    var previouslyRequested: Bool { defaults.bool(forKey: DefaultsKey.askedForBackground) }
+    private let access: InputAccess
     @Published var login = SMAppService.mainApp.status == .enabled
     private var retry: Timer?
     private var outputMonitor: OutputDevice.Monitor?
@@ -34,7 +40,7 @@ final class Studio: ObservableObject {
     var onStatus: (() -> Void)?
     var sound: Preset { prefs.sound }
     var waitingForInput: Bool {
-        prefs.enabled && prefs.everywhere && !global && !waitingForBluetooth
+        prefs.enabled && prefs.everywhere && !global && !waitingForBluetooth && problem == nil
     }
 
     #if DEVELOPMENT
@@ -43,9 +49,11 @@ final class Studio: ObservableObject {
 
     init(
         defaults: UserDefaults = .standard,
+        access: InputAccess = InputAccess(),
         currentOutput: @escaping () -> OutputDevice? = OutputDevice.current
     ) {
         self.defaults = defaults
+        self.access = access
         self.currentOutput = currentOutput
         output = currentOutput()
         prefs = Preferences.load(from: defaults)
@@ -69,7 +77,7 @@ final class Studio: ObservableObject {
     func show(_ value: Bool) {
         visible = value
         if !visible {
-            settings = false
+            if page == .settings { page = .instrument }
             stopPreview()
         }
         update()
@@ -89,8 +97,8 @@ final class Studio: ObservableObject {
         if !canPlay { stopPreview() }
         // Keep swallowing local letter keys to prevent the system alert while muted.
         input.auditioning = visible && prefs.enabled
-        let permitted = prefs.everywhere && CGPreflightListenEventAccess()
-        let shouldRun = canPlay && (visible || permitted)
+        hasInputAccess = prefs.everywhere && access.granted()
+        let shouldRun = canPlay && (visible || hasInputAccess)
         if shouldRun {
             do {
                 try audio?.start(on: restricted ? output?.id : nil)
@@ -100,14 +108,19 @@ final class Studio: ObservableObject {
             audio?.stop()
             if audio != nil { problem = nil }
         }
-        input.setGlobal(shouldRun && permitted && audio?.running == true)
-        global = input.global
+        global = access.setMonitoring(input, shouldRun && hasInputAccess && audio?.running == true)
+        if global && !previouslyRequested { defaults.set(true, forKey: DefaultsKey.askedForBackground) }
+        if !waitingForInput {
+            if page == .input { page = .instrument }
+            accessError = nil
+        }
         // macOS can grant permission while the popover is closed. Retry until
         // the event tap and audio route are both ready, without prompting again.
         let retryOutput =
             (observeOutput && (output == nil || outputMonitor?.registered != true))
-            || (visible && output?.name == nil) || (restricted && shouldRun && audio?.running == false)
-        if retryOutput || waitingForInput {
+            || (visible && output?.name == nil) || (shouldRun && audio?.running == false)
+        let retryInput = waitingForInput && (visible || previouslyRequested || hasInputAccess)
+        if retryOutput || retryInput {
             if retry == nil {
                 retry = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in
                     self?.update()
@@ -123,18 +136,45 @@ final class Studio: ObservableObject {
 
     // MARK: Settings
 
+    func showInputSetup() {
+        guard waitingForInput else { return }
+        stopPreview()
+        page = .input
+    }
+
+    func setBackground(_ value: Bool) {
+        if value { prefs.enabled = true }
+        prefs.everywhere = value
+        if value { showInputSetup() }
+    }
+
     func connect() {
-        prefs.enabled = true
-        prefs.everywhere = true
-        if !CGPreflightListenEventAccess() {
-            CGRequestListenEventAccess()
+        guard waitingForInput, !resettingAccess else { return }
+        accessError = nil
+        if !access.granted() {
+            defaults.set(true, forKey: DefaultsKey.askedForBackground)
+            access.request()
         }
         update()
-        if waitingForInput,
-            let url = URL(
-                string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent")
-        {
-            NSWorkspace.shared.open(url)
+        if waitingForInput && !hasInputAccess && !access.openSettings() {
+            accessError = "시스템 설정 → 개인정보 보호 및 보안 → 입력 모니터링에서 ‘\(InputAccess.appName)’ 항목을 켜세요."
+        }
+    }
+
+    @MainActor func resetInputAccess() async {
+        // Recheck after confirmation in case the user just granted access.
+        update()
+        guard waitingForInput, !hasInputAccess, previouslyRequested, !resettingAccess else { return }
+        resettingAccess = true
+        accessError = nil
+        let success = await access.reset()
+        resettingAccess = false
+        update()
+        guard waitingForInput && !hasInputAccess else { return }
+        if success {
+            connect()
+        } else {
+            accessError = "권한을 초기화하지 못했습니다. 입력 모니터링에서 ‘\(InputAccess.appName)’ 항목을 껐다가 다시 켜세요."
         }
     }
 

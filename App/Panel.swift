@@ -86,18 +86,28 @@ struct Panel: View {
     private var version: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
     }
+    private var canActOnStatus: Bool {
+        !model.prefs.enabled || (model.waitingForInput && model.page != .input)
+    }
     private var status: String {
         if let problem = model.problem { return problem }
         if !model.prefs.enabled { return "타건음 일시 정지" }
         if model.waitingForBluetooth { return "블루투스 출력 대기 중" }
         if model.global { return "모든 앱에서 재생 중" }
-        return model.waitingForInput ? "입력 모니터링 허용하기" : "Pado 안에서만 재생 중"
+        if model.waitingForInput {
+            return model.hasInputAccess ? "키보드 연결 확인" : "입력 모니터링 설정"
+        }
+        return "Pado 안에서만 재생 중"
     }
 
     var body: some View {
         VStack(spacing: 0) {
             header
-            if model.settings { settings.frame(height: 500) } else { instrument }
+            switch model.page {
+            case .instrument: instrument
+            case .settings: settings.frame(height: 500)
+            case .input: InputSetup(model: model).frame(height: 500)
+            }
             Spacer(minLength: 0)
             Divider().overlay(.white.opacity(0.04))
             footer
@@ -113,16 +123,17 @@ struct Panel: View {
 
     private var header: some View {
         HStack(spacing: 10) {
-            if model.settings {
+            if model.page != .instrument {
                 Button {
-                    model.settings = false
+                    model.page = .instrument
                 } label: {
-                    Label("설정", systemImage: "chevron.left").font(.system(size: 15, weight: .semibold))
+                    Label(model.page == .settings ? "설정" : "키보드 연결", systemImage: "chevron.left").font(
+                        .system(size: 15, weight: .semibold))
                 }.help("타건음으로 돌아가기")
             } else {
                 WaveMark().stroke(accent, style: StrokeStyle(lineWidth: 2.4, lineCap: .round))
                     .frame(width: 21, height: 18)
-                Text("Pado").font(.system(size: 20, weight: .bold, design: .rounded))
+                Text(InputAccess.appName).font(.system(size: 20, weight: .bold, design: .rounded))
             }
             Spacer()
             Toggle("타건음", isOn: $model.prefs.enabled).labelsHidden().toggleStyle(.switch)
@@ -238,16 +249,12 @@ struct Panel: View {
                     "백그라운드에서 재생",
                     Binding(
                         get: { model.prefs.everywhere },
-                        set: { value in
-                            if value { model.connect() } else { model.prefs.everywhere = false }
-                        }))
+                        set: model.setBackground))
                 Text("입력 모니터링을 허용하면 다른 앱에서도 소리가 납니다. 키 위치만 사용하며 입력 내용을 저장하거나 전송하지 않습니다.")
                     .font(.system(size: 12)).foregroundStyle(Color.quiet).fixedSize(
                         horizontal: false, vertical: true)
                 if model.waitingForInput {
-                    Button("권한 확인 및 연결", action: model.connect).foregroundStyle(accent)
-                    Text("허용 후에도 연결되지 않으면 Pado를 다시 여세요.")
-                        .font(.caption).foregroundStyle(Color.quiet)
+                    Button(status, action: model.showInputSetup).foregroundStyle(accent)
                 }
             }.padding(15).background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 14))
             VStack(alignment: .leading, spacing: 6) {
@@ -287,7 +294,7 @@ struct Panel: View {
             Circle().fill(model.global ? accent : Color.quiet)
                 .frame(width: 6, height: 6).frame(width: 14)
             Text(status).lineLimit(1)
-            if !model.prefs.enabled || model.waitingForInput {
+            if canActOnStatus {
                 Image(systemName: "chevron.right").font(.system(size: 9, weight: .bold))
             }
         }.font(.system(size: 12, weight: .semibold))
@@ -325,9 +332,9 @@ struct Panel: View {
     private var footer: some View {
         HStack(spacing: 6) {
             VStack(alignment: .leading, spacing: 5) {
-                if !model.prefs.enabled || model.waitingForInput {
+                if canActOnStatus {
                     Button {
-                        if !model.prefs.enabled { model.prefs.enabled = true } else { model.connect() }
+                        if !model.prefs.enabled { model.prefs.enabled = true } else { model.showInputSetup() }
                     } label: {
                         statusLabel
                     }
@@ -338,10 +345,10 @@ struct Panel: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Divider().frame(height: 28)
-            footerButton("설정", symbol: "gearshape", active: model.settings) {
+            footerButton("설정", symbol: "gearshape", active: model.page == .settings) {
                 model.stopPreview()
-                model.settings.toggle()
-            }.help(model.settings ? "타건음으로 돌아가기" : "설정")
+                model.page = model.page == .settings ? .instrument : .settings
+            }.help(model.page == .settings ? "타건음으로 돌아가기" : "설정")
             footerButton("종료", symbol: "power") { NSApp.terminate(nil) }
                 .help("Pado 종료").accessibilityLabel("Pado 종료")
         }.frame(height: 66)

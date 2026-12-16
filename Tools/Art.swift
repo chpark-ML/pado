@@ -10,17 +10,30 @@ import SwiftUI
     try icon.representation(using: .png, properties: [:])!.write(
         to: output.appendingPathComponent("Icon.png"))
     // Use a sample route so exported screenshots never include a personal device name.
-    let model = Studio(currentOutput: {
-        OutputDevice(id: 0, transport: kAudioDeviceTransportTypeBluetooth, name: "AirPods Pro")
-    })
+    let suite = "local.pado.preview." + UUID().uuidString
+    let defaults = UserDefaults(suiteName: suite)!
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let model = Studio(
+        defaults: defaults, access: InputAccess(granted: { false }),
+        currentOutput: {
+            OutputDevice(id: 0, transport: kAudioDeviceTransportTypeBluetooth, name: "AirPods Pro")
+        })
     model.global = true
     let view = NSHostingView(rootView: Panel(model: model))
     view.appearance = NSAppearance(named: .darkAqua)
     let rect = NSRect(x: 0, y: 0, width: 368, height: 628)
     let window = NSWindow(contentRect: rect, styleMask: .borderless, backing: .buffered, defer: false)
     window.contentView = view
-    for mode in ["Preview", "Settings"] {
-        model.settings = mode == "Settings"
+    for mode in ["Preview", "Settings", "InputSetup", "Recovery"] {
+        if mode == "Settings" { model.page = .settings }
+        if mode == "InputSetup" {
+            model.global = false
+            model.showInputSetup()
+        }
+        if mode == "Recovery" {
+            defaults.set(true, forKey: DefaultsKey.askedForBackground)
+            model.page = .input
+        }
         RunLoop.current.run(until: Date().addingTimeInterval(0.15))
         view.layoutSubtreeIfNeeded()
         let image = view.bitmapImageRepForCachingDisplay(in: rect)!
