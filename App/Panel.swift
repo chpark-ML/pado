@@ -18,9 +18,10 @@ private struct Dial: View {
     var bipolar = false
     var volume = false
     let ended: () -> Void
+    private let range = PADO_PITCH_RANGE  // bipolar dials span -range...+range
     private var fraction: Double {
         if volume { return pado_volume_position(value) }
-        return bipolar ? (value + 4) / 8 : value
+        return bipolar ? (value + range) / (2 * range) : value
     }
     private var number: String {
         bipolar ? String(format: "%+.1f", value) : "\(Int((value*100).rounded()))%"
@@ -28,7 +29,7 @@ private struct Dial: View {
     private func change(_ position: Double) {
         let x = max(0, min(position, 1))
         let level = volume ? pado_volume_at(x) : x
-        value = bipolar ? ((x * 8 - 4) * 10).rounded() / 10 : (level * 100).rounded() / 100
+        value = bipolar ? ((x * 2 - 1) * range * 10).rounded() / 10 : (level * 100).rounded() / 100
     }
     private func adjustVolume(_ step: Int) {
         let percent = Int((value * 100).rounded()) + step
@@ -80,8 +81,11 @@ private struct Dial: View {
 struct Panel: View {
     @ObservedObject var model: Studio
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    var sound: Switch { model.sound }
+    var sound: Preset { model.sound }
     var accent: Color { sound.accent }
+    private var version: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+    }
     private var status: String {
         if let problem = model.problem { return problem }
         if !model.prefs.enabled { return "타건음 일시 정지" }
@@ -140,7 +144,7 @@ struct Panel: View {
                 HStack(alignment: .center) {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(sound.name).font(.system(size: 24, weight: .semibold, design: .rounded))
-                        Text("\(sound.type)  ·  \(sound.character)  ·  \(sound.source)").font(
+                        Text("\(sound.kind)  ·  \(sound.character)  ·  \(sound.source)").font(
                             .system(size: 12, weight: .medium)
                         )
                         .foregroundStyle(.white.opacity(0.7))
@@ -184,17 +188,17 @@ struct Panel: View {
 
     private var presetGrid: some View {
         VStack(spacing: 8) {
-            ForEach(0..<2, id: \.self) { row in
+            ForEach(Array(stride(from: 0, to: Preset.displayOrder.count, by: 4)), id: \.self) { start in
                 HStack(spacing: 8) {
-                    ForEach(0..<4, id: \.self) { column in
-                        presetButton(Switch.displayOrder[row * 4 + column])
+                    ForEach(Preset.displayOrder[start..<min(start + 4, Preset.displayOrder.count)]) {
+                        presetButton($0)
                     }
                 }
             }
         }
     }
 
-    private func presetButton(_ item: Switch) -> some View {
+    private func presetButton(_ item: Preset) -> some View {
         let chosen = item == sound
         return Button {
             model.select(item)
@@ -213,7 +217,7 @@ struct Panel: View {
             .overlay(
                 RoundedRectangle(cornerRadius: 12)
                     .strokeBorder(chosen ? accent.opacity(0.8) : Color.white.opacity(0.035)))
-        }.help(item.source + " · " + item.type + " · " + item.character).accessibilityLabel(
+        }.help(item.source + " · " + item.kind + " · " + item.character).accessibilityLabel(
             item.name + " " + item.character
         )
         .accessibilityAddTraits(chosen ? .isSelected : [])
@@ -258,18 +262,14 @@ struct Panel: View {
             option("로그인할 때 열기", Binding(get: { model.login }, set: model.setLogin))
             Divider()
             Button {
-                let defaults = Controls()
-                model.prefs.volume = defaults.volume
-                model.prefs.width = defaults.width
-                model.prefs.pitch = defaults.pitch
-                model.prefs.release = defaults.release
-                model.select(defaults.sound)
+                model.prefs.resetLevels()
+                model.select(.standard)
             } label: {
                 Label("소리 설정 초기화", systemImage: "arrow.counterclockwise")
             }
             Spacer(minLength: 0)
             VStack(alignment: .leading, spacing: 6) {
-                Text("Pado   1.3").font(.system(size: 13, weight: .bold, design: .rounded))
+                Text("Pado   \(version)").font(.system(size: 13, weight: .bold, design: .rounded))
                 Button {
                     if let url = Bundle.main.url(forResource: "Credits", withExtension: "txt") {
                         NSWorkspace.shared.open(url)

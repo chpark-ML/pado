@@ -3,6 +3,10 @@
 #include <stdbool.h>
 #include <stddef.h>
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 #define PADO_BANK_COUNT 8
 #define PADO_MAX_VOLUME_PERCENT 400
 // Keep 0–100% on the first half of the slider. Store the gain, not the position.
@@ -21,3 +25,7 @@ bool pado_note(PadoMixer *m, unsigned bank, unsigned key, bool up, float rate, f
                float width);
 // One consumer on the audio thread, 48 kHz non-interleaved stereo.
 void pado_render(PadoMixer *m, float *left, float *right, unsigned frames);
+
+#ifdef __cplusplus
+}
+#endif

@@ -4,7 +4,7 @@
 set -eu
 mkdir -p .build
 target="$(uname -m)-apple-macos14.0"
-swift_flags=(-target "$target" -module-cache-path "$PWD/.build/Modules" -import-objc-header Core/Mixer.h)
+swift_flags=(-target "$target" -module-cache-path "$PWD/.build/Modules" -import-objc-header Core/Presets.h)
 headers="$(dirname "$(xcrun --find swiftc)")/../include/swift"
 if [[ -f "$headers/module.modulemap" && -f "$headers/bridging.modulemap" ]] &&
    grep -q 'module SwiftBridging' "$headers/module.modulemap" &&

@@ -1,4 +1,4 @@
-#include "../Core/Mixer.h"
+#include "../Core/Presets.h"
 #include <assert.h>
 #include <math.h>
 #include <stdio.h>
@@ -6,9 +6,6 @@
 #include <string.h>
 
 static float l[16384], r[16384];
-static const char *banks[] = {"Pebble", "Walnut", "Linen", "Glacier",
-                              "Velvet", "Bubble", "Hush",  "Coral"};
-static const float tuning[] = {.96f, .89f, 1.02f, 1, .92f, 1.05f, .92f, 1.09f};
 static float energy(const float *buf, int n) {
     float s = 0;
     for (int i = 0; i < n; i++) {
@@ -18,8 +15,9 @@ static float energy(const float *buf, int n) {
     return s;
 }
 static void load(PadoMixer *m, unsigned b) {
+    const char *name = pado_preset(b)->name;
     char path[100];
-    snprintf(path, sizeof(path), "Resources/%s.bank", banks[b]);
+    snprintf(path, sizeof(path), "Resources/%s.bank", name);
     FILE *f = fopen(path, "rb");
     assert(f);
     fseek(f, 0, SEEK_END);
@@ -40,13 +38,74 @@ static void load(PadoMixer *m, unsigned b) {
         assert(pado_note(m, b, data[off], data[off + 1], 1, .6f, 0));
         pado_render(m, l, r, 16384);
         assert(!memcmp(l, r, sizeof(l)) && energy(l, 480) > .00001f);
-        assert(energy(l, 16384) > (b == 6 ? .0001f : .01f) && l[16383] == 0);
+        bool quiet = strcmp(name, "Hush") == 0;
+        assert(energy(l, 16384) > (quiet ? .0001f : .01f) && l[16383] == 0);
         off += 8 + len * 2;
         total++;
     }
     assert(total == 200);
     free(data);
-    printf("%s: %u clips checked\n", banks[b], total);
+    printf("%s: %u clips checked\n", name, total);
+}
+
+static void presets(void) {
+    bool shown[PADO_BANK_COUNT] = {false};
+    for (unsigned i = 0; i < PADO_BANK_COUNT; i++) {
+        const PadoPreset *p = pado_preset(i);
+        assert(p && p->name && p->kind && p->character && p->source);
+        assert(p->tuning >= .5f && p->tuning <= 2);
+        for (unsigned j = 0; j < i; j++)
+            assert(strcmp(p->name, pado_preset(j)->name) != 0);
+        unsigned slot = pado_display_order(i);
+        assert(slot < PADO_BANK_COUNT && !shown[slot]);
+        shown[slot] = true;
+    }
+    assert(!pado_preset(PADO_BANK_COUNT) && PADO_DEFAULT_PRESET < PADO_BANK_COUNT);
+    unsigned ms = 0;
+    for (unsigned i = 0; i < PADO_DEMO_STEPS; i++) {
+        const PadoDemoStep *step = pado_demo_step(i);
+        assert(step && step->key < 128);
+        ms += PADO_KEY_HOLD_MS + step->gap_ms;
+    }
+    // The demo plays one phrase per preset in two-second slots.
+    assert(!pado_demo_step(PADO_DEMO_STEPS) && ms < 2000);
+    puts("Preset table checked");
+}
+
+static void strike(PadoMixer *m) {
+    // The widest pitch and variation stay inside the range the mixer accepts.
+    PadoLevels levels = pado_default_levels();
+    for (unsigned b = 0; b < PADO_BANK_COUNT; b++) {
+        pado_reset(m);
+        levels.pitch = PADO_PITCH_RANGE;
+        assert(pado_strike(m, b, 0, false, levels, 1, 1));
+        levels.pitch = -PADO_PITCH_RANGE;
+        assert(pado_strike(m, b, 0, true, levels, -1, 0));
+    }
+    pado_reset(m);
+    assert(!pado_strike(m, PADO_BANK_COUNT, 0, false, levels, 0, 0));
+    levels.volume = 0;
+    assert(!pado_strike(m, 0, 0, false, levels, 0, 0));
+
+    // Release scales only the key-up gain: half the gain is a quarter of the energy.
+    levels = (PadoLevels){.volume = .5, .pitch = 0, .release = .5, .width = 0};
+    assert(pado_strike(m, 0, 0, true, levels, 0, 0));
+    pado_render(m, l, r, 16384);
+    float half = energy(l, 16384);
+    levels.release = 1;
+    assert(pado_strike(m, 0, 0, true, levels, 0, 0));
+    pado_render(m, l, r, 16384);
+    float full = energy(l, 16384);
+    assert(fabsf(4 * half - full) < full * .01f);
+    assert(pado_strike(m, 0, 0, false, levels, 0, 0));
+    pado_render(m, l, r, 16384);
+    float down = energy(l, 16384);
+    levels.release = .5;
+    assert(pado_strike(m, 0, 0, false, levels, 0, 0));
+    pado_render(m, l, r, 16384);
+    assert(energy(l, 16384) == down);
+    pado_reset(m);
+    puts("Strike checked");
 }
 
 static void volumeTest(PadoMixer *m) {
@@ -64,7 +123,8 @@ static void volumeTest(PadoMixer *m) {
         pado_render(m, l, r, 16384);
         float boosted = energy(l, 16384);
         assert(boosted > reference * 2);
-        printf("%s 100%% to 400%%: +%.1f dB\n", banks[b], 10 * log10(boosted / reference));
+        printf("%s 100%% to 400%%: +%.1f dB\n", pado_preset(b)->name,
+               10 * log10(boosted / reference));
         for (unsigned k = 54; k <= 63; k++) {
             assert(pado_note(m, b, k, false, 1, 4.4f, 1));
             assert(pado_note(m, b, k, true, 1, 4.4f, 1));
@@ -78,16 +138,17 @@ static void volumeTest(PadoMixer *m) {
 static void demo(PadoMixer *m) {
     FILE *out = fopen(".build/demo.s16le", "wb");
     assert(out);
-    const unsigned keys[] = {0, 3, 8, 40, 49, 34, 38, 37, 12, 36};
-    const unsigned gaps[] = {58, 39, 74, 44, 140, 36, 55, 60, 38, 200};
-    const unsigned order[] = {1, 4, 5, 6, 0, 2, 7, 3};
+    // Louder than the app default so the comparison is easy to hear.
+    PadoLevels levels = pado_default_levels();
+    levels.volume = .55;
     for (unsigned j = 0; j < PADO_BANK_COUNT; j++) {
-        unsigned b = order[j];
+        unsigned b = pado_display_order(j);
         unsigned ms = 0;
-        for (int k = 0; k < 10; k++) {
+        for (unsigned k = 0; k < PADO_DEMO_STEPS; k++) {
+            const PadoDemoStep *step = pado_demo_step(k);
             for (int up = 0; up <= 1; up++) {
-                assert(pado_note(m, b, keys[k], up, tuning[b], up ? .264f : .55f, .46f));
-                unsigned frames = 48 * (up ? gaps[k] : 66);
+                assert(pado_strike(m, b, step->key, up, levels, 0, 0));
+                unsigned frames = 48 * (up ? step->gap_ms : PADO_KEY_HOLD_MS);
                 ms += frames / 48;
                 pado_render(m, l, r, frames);
                 for (unsigned i = 0; i < frames; i++) {
@@ -105,6 +166,7 @@ static void demo(PadoMixer *m) {
 }
 
 int main(void) {
+    presets();
     PadoMixer *m = pado_create();
     assert(m && !pado_note(m, 0, 1, false, 1, 1, 1));
     for (int b = 0; b < PADO_BANK_COUNT; b++)
@@ -135,6 +197,7 @@ int main(void) {
     pado_reset(m);
     pado_render(m, l, r, 16384);
     assert(energy(l, 16384) == 0 && energy(r, 16384) == 0);
+    strike(m);
     demo(m);
     pado_destroy(m);
     puts("Mixer tests passed");

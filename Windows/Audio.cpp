@@ -1,4 +1,5 @@
 #include "Audio.h"
+#include "Text.h"
 #include <mmdeviceapi.h>
 #include <audioclient.h>
 #include <wrl/client.h>
@@ -11,7 +12,10 @@ bool Audio::load() {
     if (!quit || !mixer) return false;
     HMODULE module = GetModuleHandleW(nullptr);
     for (unsigned i = 0; i < PADO_BANK_COUNT; ++i) {
-        HRSRC file = FindResourceW(module, MAKEINTRESOURCEW(100 + i), RT_RCDATA);
+        // build.py embeds Resources/<name>.bank under the upper-case preset name.
+        std::wstring name = widen(pado_preset(i)->name);
+        CharUpperBuffW(name.data(), static_cast<DWORD>(name.size()));
+        HRSRC file = FindResourceW(module, name.c_str(), RT_RCDATA);
         if (!file) return false;
         HGLOBAL resource = LoadResource(module, file);
         if (!resource || !pado_load(mixer, i, static_cast<const uint8_t *>(LockResource(resource)),

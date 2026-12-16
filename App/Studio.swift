@@ -3,15 +3,21 @@ import Combine
 import ServiceManagement
 
 struct Controls: Codable {
-    var selection = Switch.hush.rawValue
-    var volume = 0.40
-    var pitch = 0.0
-    var width = 0.46
-    var release = 0.48
+    var selection = Preset.standard.id
+    var volume = pado_default_levels().volume
+    var pitch = pado_default_levels().pitch
+    var width = pado_default_levels().width
+    var release = pado_default_levels().release
     var enabled = true
     var everywhere = true
     var bluetoothOnly: Bool?
-    var sound: Switch { Switch(rawValue: selection) ?? .hush }
+    var sound: Preset { Preset(id: selection) ?? .standard }
+    var levels: PadoLevels { PadoLevels(volume: volume, pitch: pitch, release: release, width: width) }
+
+    mutating func resetLevels() {
+        let standard = pado_default_levels()
+        (volume, pitch, release, width) = (standard.volume, standard.pitch, standard.release, standard.width)
+    }
 }
 
 final class Studio: ObservableObject {
@@ -46,7 +52,7 @@ final class Studio: ObservableObject {
     private var tapReturn: DispatchWorkItem?
     private var bounce: DispatchWorkItem?
     var onStatus: (() -> Void)?
-    var sound: Switch { prefs.sound }
+    var sound: Preset { prefs.sound }
     var waitingForInput: Bool {
         prefs.enabled && prefs.everywhere && !global && !waitingForBluetooth
     }
@@ -166,8 +172,7 @@ final class Studio: ObservableObject {
 
     private func hit(_ key: UInt32, _ up: Bool) {
         guard prefs.enabled, !waitingForBluetooth else { return }
-        let gain = prefs.volume * (up ? prefs.release : 1)
-        audio?.play(sound, key: key, up: up, gain: gain, pitch: prefs.pitch, width: prefs.width)
+        audio?.play(sound, key: key, up: up, levels: prefs.levels)
         if visible && !up {
             bounce?.cancel()
             pulse = true
@@ -179,16 +184,18 @@ final class Studio: ObservableObject {
 
     func tap() {
         guard prefs.enabled, !waitingForBluetooth else { return }
-        hit(38, false)
+        let key = UInt32(PADO_PREVIEW_KEY)
+        hit(key, false)
         tapReturn?.cancel()
-        let release = DispatchWorkItem { [weak self] in self?.hit(38, true) }
+        let release = DispatchWorkItem { [weak self] in self?.hit(key, true) }
         tapReturn = release
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.065, execute: release)
+        DispatchQueue.main.asyncAfter(
+            deadline: .now() + .milliseconds(Int(PADO_KEY_HOLD_MS)), execute: release)
     }
 
-    func select(_ sound: Switch) {
+    func select(_ sound: Preset) {
         stopPreview()
-        prefs.selection = sound.rawValue
+        prefs.selection = sound.id
         tap()
     }
 
@@ -208,17 +215,14 @@ final class Studio: ObservableObject {
         guard !waitingForBluetooth else { return }
         playing = true
         preview = Task { @MainActor [weak self] in
-            // A short, repeatable pattern makes side-by-side comparisons easy.
-            for (key, gap) in [
-                (0, 58), (3, 39), (8, 74), (40, 44), (49, 140), (34, 36), (38, 55), (37, 60), (12, 38),
-                (36, 200),
-            ] {
+            for index in 0..<UInt32(PADO_DEMO_STEPS) {
+                let step = pado_demo_step(index)!.pointee
                 guard !Task.isCancelled else { return }
-                self?.hit(UInt32(key), false)
-                try? await Task.sleep(nanoseconds: 66_000_000)
+                self?.hit(UInt32(step.key), false)
+                try? await Task.sleep(for: .milliseconds(Int(PADO_KEY_HOLD_MS)))
                 guard !Task.isCancelled else { return }
-                self?.hit(UInt32(key), true)
-                try? await Task.sleep(nanoseconds: UInt64(gap) * 1_000_000)
+                self?.hit(UInt32(step.key), true)
+                try? await Task.sleep(for: .milliseconds(Int(step.gap_ms)))
             }
             if !Task.isCancelled { self?.playing = false }
         }

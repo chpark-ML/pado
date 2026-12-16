@@ -5,7 +5,7 @@ mkdir -p .build
 clang++ -std=c++17 -Wall -Wextra -Werror Tests/WindowsKeys.cpp -o .build/WindowsKeys
 .build/WindowsKeys
 clang -std=c11 -O2 -Wall -Wextra -Werror -fsanitize=address,undefined \
-    Core/Mixer.c Tests/MixerTests.c -o .build/MixerTests
+    Core/Mixer.c Core/Presets.c Tests/MixerTests.c -o .build/MixerTests
 .build/MixerTests
 python3 - <<'PY'
 import wave

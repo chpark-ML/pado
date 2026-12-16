@@ -15,8 +15,10 @@ if [[ "${1:-}" == "--dev" ]]; then
     plutil -replace CFBundleName -string PadoDev "$bundle/Contents/Info.plist"
 fi
 cp Resources/* "$bundle/Contents/Resources/"
-clang -target "$target" -std=c11 -Wall -Wextra -Werror -O3 -c Core/Mixer.c -o .build/Mixer.o
-swiftc "${swift_flags[@]}" "${flags[@]}" App/*.swift .build/Mixer.o -o .build/Pado
+for source in Core/*.c; do
+    clang -target "$target" -std=c11 -Wall -Wextra -Werror -O3 -c "$source" -o ".build/$(basename "$source" .c).o"
+done
+swiftc "${swift_flags[@]}" "${flags[@]}" App/*.swift .build/Mixer.o .build/Presets.o -o .build/Pado
 cp .build/Pado "$bundle/Contents/MacOS/Pado"
 codesign --force --sign - "$bundle"
 codesign --verify --strict "$bundle"

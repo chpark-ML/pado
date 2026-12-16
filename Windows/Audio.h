@@ -2,9 +2,7 @@
 #include <windows.h>
 #include <atomic>
 #include <thread>
-extern "C" {
-#include "../Core/Mixer.h"
-}
+#include "../Core/Presets.h"
 
 class Audio {
     HANDLE quit = CreateEventW(nullptr, TRUE, FALSE, nullptr);

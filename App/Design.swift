@@ -9,19 +9,10 @@ extension Color {
     static let ink = Color(rgb: 0x15161b)
     static let quiet = Color(rgb: 0xa5a8b2)
 }
-extension Switch {
-    var accent: Color {
-        Color(
-            rgb: [0x8fe4d1, 0xffb77e, 0xf0daab, 0xafbcff, 0xffacbf, 0xb9df79, 0xb1c9d4, 0xff937b][rawValue])
-    }
-    var shadow: Color {
-        Color(
-            rgb: [0x21695f, 0x954425, 0x876740, 0x404698, 0x983d65, 0x4e742d, 0x435b6c, 0x9c342c][rawValue])
-    }
-    var high: Color {
-        Color(
-            rgb: [0xd0fff0, 0xffe3bd, 0xfff6e1, 0xe2e7ff, 0xffe1ee, 0xf0ffc4, 0xe6f3f5, 0xffdfc9][rawValue])
-    }
+extension Preset {
+    var accent: Color { Color(rgb: entry.accent) }
+    var shadow: Color { Color(rgb: entry.shadow) }
+    var high: Color { Color(rgb: entry.highlight) }
 }
 
 struct WaveMark: Shape {
@@ -40,7 +31,7 @@ struct WaveMark: Shape {
 }
 
 struct Keycap: View {
-    let sound: Switch
+    let sound: Preset
     let size: CGFloat
     var pressed = false
     var mini = false
@@ -114,7 +105,7 @@ struct Keycap: View {
 }
 
 struct SoundField: View {
-    let sound: Switch
+    let sound: Preset
     var body: some View {
         ZStack {
             Color(rgb: 0x1c1e25)
@@ -161,7 +152,7 @@ struct IconArt: View {
                 )
                 .frame(width: 830, height: 830)
                 .shadow(color: .black.opacity(0.34), radius: 22, y: 23)
-            Keycap(sound: .pebble, size: 565).rotationEffect(.degrees(-10))
+            Keycap(sound: Preset.all.first { $0.name == "Pebble" }!, size: 565).rotationEffect(.degrees(-10))
         }.frame(width: 1024, height: 1024)
     }
 }

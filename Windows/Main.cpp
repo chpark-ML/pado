@@ -32,7 +32,7 @@ int readSetting(const wchar_t *name, int fallback, int maximum) {
     return static_cast<int>(value);
 }
 void loadSettings() {
-    panel.bank = readSetting(L"Bank", panel.bank, PADO_BANK_COUNT - 1);
+    panel.bank = readSetting(L"Bank", PADO_DEFAULT_PRESET, PADO_BANK_COUNT - 1);
     panel.enabled = readSetting(L"Enabled", 1, 1);
     panel.background = readSetting(L"Background", 1, 1);
     for (int i = 0; i < 4; i++)
@@ -94,13 +94,9 @@ void sync(HWND hwnd) {
 }
 void play(HWND hwnd, int key, bool up) {
     if (!panel.enabled || !audio.ready) return;
-    constexpr float tuning[] = {.96f, .89f, 1.02f, 1.f, .92f, 1.05f, .92f, 1.09f};
     auto random = []() { return float(std::rand()) / RAND_MAX; };
-    float pitch = (panel.levels[1] - 50) * .08f;
-    float rate = tuning[panel.bank] * std::exp2(pitch / 12) * (.981f + .038f * random());
-    float volume = panel.levels[0] * .01f * (up ? panel.levels[2] * .01f : 1.f);
-    pado_note(audio.mixer, panel.bank, key, up, rate, volume * (.90f + .10f * random()),
-              panel.levels[3] * .01f);
+    pado_strike(audio.mixer, panel.bank, key, up, toLevels(panel.levels), 2 * random() - 1,
+                random());
     if (!up && IsWindowVisible(hwnd)) {
         panel.pressed = true;
         SetTimer(hwnd, Pulse, 68, nullptr);
@@ -122,10 +118,8 @@ void keyboard(HWND hwnd, HRAWINPUT handle) {
     if (key >= 0) play(hwnd, key, up);
 }
 void pattern(HWND hwnd) {
-    constexpr int keys[] = {0, 3, 8, 40, 49, 34, 38, 37, 12, 36};
-    constexpr int gaps[] = {58, 39, 74, 44, 140, 36, 55, 60, 38, 200};
     KillTimer(hwnd, Pattern);
-    if (step >= 20 || !panel.demo) {
+    if (step >= 2 * PADO_DEMO_STEPS || !panel.demo) {
         cancelDemo(hwnd);
         paint(hwnd);
         return;
@@ -135,9 +129,9 @@ void pattern(HWND hwnd) {
         return;
     }
     bool up = step % 2;
-    int i = step++ / 2;
-    play(hwnd, keys[i], up);
-    SetTimer(hwnd, Pattern, up ? gaps[i] : 66, nullptr);
+    const PadoDemoStep *demo = pado_demo_step(step++ / 2);
+    play(hwnd, demo->key, up);
+    SetTimer(hwnd, Pattern, up ? demo->gap_ms : unsigned(PADO_KEY_HOLD_MS), nullptr);
 }
 void toggleDemo(HWND hwnd) {
     if (panel.demo)
@@ -156,7 +150,7 @@ void toggleDemo(HWND hwnd) {
 void choose(HWND hwnd, int index) {
     cancelDemo(hwnd);
     panel.bank = index;
-    play(hwnd, 38, false);
+    play(hwnd, PADO_PREVIEW_KEY, false);
     paint(hwnd);
     saveSettings();
 }
@@ -198,12 +192,10 @@ void menu(HWND hwnd) {
     case 1: show(hwnd); return;
     case 2: toggle(hwnd); return;
     case 3: panel.background = !panel.background; break;
-    case 4: {
-        Panel defaults;
-        panel.bank = defaults.bank;
-        std::copy_n(defaults.levels, 4, panel.levels);
+    case 4:
+        panel.bank = PADO_DEFAULT_PRESET;
+        fromLevels(pado_default_levels(), panel.levels);
         break;
-    }
     case 5:
         MessageBoxW(hwnd,
                     L"백그라운드 재생 시 다른 앱에서도 키 위치에 따라 소리를 냅니다. "
@@ -241,7 +233,7 @@ void click(HWND hwnd, int x, int y) {
     } else if (y >= 57 && y <= 253 && x >= 18 && x <= 366)
         toggleDemo(hwnd);
     else if (y >= 267 && y <= 423 && x >= 18 && x <= 366)
-        choose(hwnd, displayOrder[4 * ((y - 267) / 82) + (x - 18) / 89]);
+        choose(hwnd, pado_display_order(4 * ((y - 267) / 82) + (x - 18) / 89));
     else if (y >= firstRow - 16 && y <= firstRow + rowHeight * 3 + 16 && x >= trackLeft - 10 &&
              x <= trackRight + 10) {
         drag = (y - firstRow + rowHeight / 2) / rowHeight;
@@ -335,7 +327,7 @@ LRESULT CALLBACK procedure(HWND hwnd, UINT msg, WPARAM w, LPARAM l) {
             drag = -1;
             ReleaseCapture();
             saveSettings();
-            play(hwnd, 38, false);
+            play(hwnd, PADO_PREVIEW_KEY, false);
         }
         return 0;
     case WM_CAPTURECHANGED: drag = -1; return 0;

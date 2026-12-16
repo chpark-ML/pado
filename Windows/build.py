@@ -26,16 +26,23 @@ out = Path('.build/windows')
 out.mkdir(parents=True,exist_ok=True)
 Path('dist').mkdir(exist_ok=True)
 exe = out / 'Pado.exe'
-mixer = out / 'Mixer.o'
 res = out / 'Pado.res.o'
 flags = ['-Wall','-Wextra','-O2','-finput-charset=UTF-8']
-run(rc,'-i','Windows/Pado.rc','-O','coff','-o',res)
-run(cc,'-std=c11',*flags,'-c','Core/Mixer.c','-o',mixer)
+# Audio.cpp loads each bank by its upper-case preset name, so every bank is embedded.
+script = out / 'Pado.rc'
+banks = sorted(Path('Resources').glob('*.bank'))
+script.write_text(Path('Windows/Pado.rc').read_text() +
+                  ''.join(f'{bank.stem.upper()} RCDATA "{bank.as_posix()}"\n' for bank in banks))
+run(rc,'-i',script,'-O','coff','-o',res)
+core = []
+for source in sorted(Path('Core').glob('*.c')):
+    core.append(out / f'{source.stem}.o')
+    run(cc,'-std=c11',*flags,'-c',source,'-o',core[-1])
 run(cxx,'-std=c++17',*flags,'-DUNICODE','-D_UNICODE','-DNOMINMAX','-D_WIN32_WINNT=0x0A00',
-    '-static','-s','-municode','-mwindows','Windows/Main.cpp','Windows/Audio.cpp',mixer,res,
+    '-static','-s','-municode','-mwindows','Windows/Main.cpp','Windows/Audio.cpp',*core,res,
     '-lgdiplus','-lshell32','-ladvapi32','-lole32','-luuid','-lgdi32','-luser32','-o',exe)
 if args.test:
-    run(cc,'-std=c11',*flags,'-static','Tests/MixerTests.c',mixer,'-o',out/'MixerTests.exe')
+    run(cc,'-std=c11',*flags,'-static','Tests/MixerTests.c',*core,'-o',out/'MixerTests.exe')
     run(cxx,'-std=c++17',*flags,'-static','Tests/WindowsKeys.cpp','-o',out/'WindowsKeys.exe')
     run(out/'MixerTests.exe')
     run(out/'WindowsKeys.exe')

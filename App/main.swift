@@ -92,14 +92,14 @@ app.setActivationPolicy(.accessory)
         exit(0)
     }
     if CommandLine.arguments.contains("--smoke") {
-        precondition(Controls().sound == .hush && Controls(selection: -1).sound == .hush)
+        precondition(Controls().sound.name == "Hush" && Controls(selection: -1).sound.name == "Hush")
         let legacy = Data(
             """
             {"selection":1,"volume":0.72,"pitch":0,"width":0.46,"release":0.48,
              "enabled":true,"everywhere":false,"modifiers":false,"builtIn":true,"mutedApps":{"test":"Test"}}
             """.utf8)
         let saved = try JSONDecoder().decode(Controls.self, from: legacy)
-        precondition(saved.sound == .walnut && saved.volume == 0.72 && !saved.everywhere)
+        precondition(saved.sound.name == "Walnut" && saved.volume == 0.72 && !saved.everywhere)
         let keys = try JSONSerialization.jsonObject(with: JSONEncoder().encode(saved)) as! [String: Any]
         precondition(keys["modifiers"] == nil && keys["builtIn"] == nil && keys["mutedApps"] == nil)
         precondition(saved.bluetoothOnly == nil)
