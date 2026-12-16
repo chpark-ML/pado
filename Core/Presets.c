@@ -22,13 +22,13 @@ static const PadoPreset presets[PADO_BANK_COUNT] = {
     {"Bubble", "리니어", "Poppy", "MX Black ABS", 1.05f, 0xb9df79, 0x4e742d, 0xf0ffc4},
     {"Hush", "리니어", "Silent", "MX Red 필터", .92f, 0xb1c9d4, 0x435b6c, 0xe6f3f5},
     {"Coral", "택타일", "Clacky", "MX Brown ABS", 1.09f, 0xff937b, 0x9c342c, 0xffdfc9},
-    {"Marble", "혼합", "Marbly", "Black + Topre", .88f, 0x9cd4ff, 0x35548b, 0xe4f8ff},
-    {"Silk", "혼합", "Creamy", "Red + Topre", .86f, 0xd7b2ff, 0x68408d, 0xf8eaff},
-    {"Cedar", "혼합", "Woody", "Black + Red", .82f, 0xe8a576, 0x803b20, 0xffe0be},
-    {"Onyx", "혼합", "Deep", "Topre + Black", .80f, 0x91b7c7, 0x31435a, 0xd6f8ff},
+    {"Aqua", "리니어", "도각도각", "아쿠아축 50g", 1.f, 0x7ae2d3, 0x245c5f, 0xd6fffc},
+    {"Step", "저소음", "톡톡", "HMX 디딤돌축", 1.f, 0xb4c5ff, 0x345383, 0xe1ebff},
+    {"Powder", "저소음", "사각사각", "딥블루 뽀송축", 1.f, 0xf5beda, 0x844563, 0xffedf4},
+    {"UFO", "자석축", "타닥타닥", "V60 PRO", 1.f, 0xbbef89, 0x45643a, 0xf3ffde},
 };
 
-// The third row holds the four layered, softer sounds.
+// Saved settings use the table index. Keep the original eight slots stable.
 static const unsigned display_order[PADO_BANK_COUNT] = {1, 4, 5, 6, 0, 2, 7, 3, 8, 9, 10, 11};
 
 // A short, repeatable phrase that makes side-by-side comparisons easy.

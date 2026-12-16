@@ -36,6 +36,8 @@ compile_pado() {
 assemble_bundle() {
     mkdir -p "$1/Contents/MacOS" "$1/Contents/Resources"
     cp Info.plist "$1/Contents/"
+    # A reused development or release bundle may still contain retired presets.
+    find "$1/Contents/Resources" -type f -name '*.bank' -delete
     cp Resources/* "$1/Contents/Resources/"
     cp "$2" "$1/Contents/MacOS/Pado"
 }

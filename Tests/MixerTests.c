@@ -187,9 +187,8 @@ static void demo(PadoMixer *m) {
     assert(out);
     const uint32_t data_bytes = PADO_BANK_COUNT * 2000 * 48 * 4;
     wav_header(out, data_bytes);
-    // Use a fixed comparison gain independent of the default preset.
-    PadoLevels levels = pado_default_levels();
-    levels.volume = .55;
+    // Match the 1.5.0 comparison mix even when the app defaults change.
+    PadoLevels levels = {.volume = .55, .pitch = 0, .release = .48, .width = .46};
     for (unsigned j = 0; j < PADO_BANK_COUNT; j++) {
         unsigned b = pado_display_order(j);
         unsigned ms = 0;
