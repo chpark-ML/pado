@@ -27,7 +27,7 @@ curl -fsSL https://raw.githubusercontent.com/chpark-ML/Pado/main/install.sh | ba
 PowerShell에서 실행하면 `%LOCALAPPDATA%\Programs\Pado`에 설치되고 시작 메뉴에 등록됩니다.
 
 ```powershell
-curl.exe -fsSL https://raw.githubusercontent.com/chpark-ML/Pado/main/install.ps1 | powershell.exe -NoProfile -Command -
+curl.exe -fsSL https://raw.githubusercontent.com/chpark-ML/Pado/main/install.ps1 | Out-String | Invoke-Expression
 ```
 
 [Windows ZIP 직접 받기](https://github.com/chpark-ML/Pado/releases/download/v1.1.0/Pado-Windows-x64.zip)로 설치 없이 실행할 수도 있습니다. 압축을 풀고 `Pado.exe`를 여세요.

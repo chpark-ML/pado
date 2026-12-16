@@ -17,7 +17,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Test the public PowerShell command and update
-        shell: pwsh
+        shell: powershell
         env:
           PADO_NO_LAUNCH: '1'
         run: |
@@ -25,7 +25,7 @@ jobs:
           $link = Join-Path ([Environment]::GetFolderPath('Programs')) 'Pado.lnk'
           $url = "https://raw.githubusercontent.com/$env:GITHUB_REPOSITORY/$env:GITHUB_SHA/install.ps1"
           foreach ($pass in 1..2) {
-            $log = curl.exe -fsSL --retry 3 $url | powershell.exe -NoProfile -Command -
+            $log = curl.exe -fsSL --retry 3 $url | Out-String | Invoke-Expression
             if ($LASTEXITCODE -ne 0 -or !($log -match 'Installed Pado') -or !(Test-Path $exe) -or !(Test-Path $link)) {
               throw "Installer failed on pass $pass. $log"
             }
