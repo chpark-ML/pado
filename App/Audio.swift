@@ -2,12 +2,14 @@ import AVFoundation
 import Foundation
 
 enum Switch: Int, CaseIterable, Identifiable {
-    case pebble, walnut, linen, glacier
+    case pebble, walnut, linen, glacier, velvet, bubble, hush, coral
+    static let displayOrder: [Switch] = [.walnut,.velvet,.bubble,.hush,.pebble,.linen,.coral,.glacier]
+    var character: String { ["Thocky","Thocky","Poppy","Clicky","Creamy","Poppy","Silent","Clacky"][rawValue] }
     var id: Int { rawValue }
-    var name: String { ["Pebble", "Walnut", "Linen", "Glacier"][rawValue] }
-    var source: String { ["Topre Hybrid", "MX Black", "MX Brown", "MX Blue"][rawValue] }
-    var type: String { ["무접점", "리니어", "택타일", "클릭"][rawValue] }
-    var tuning: Float { [0.96, 0.89, 1.02, 1.0][rawValue] }
+    var name: String { ["Pebble", "Walnut", "Linen", "Glacier", "Velvet", "Bubble", "Hush", "Coral"][rawValue] }
+    var source: String { ["Topre Hybrid","MX Black PBT","MX Brown PBT","MX Blue ABS","MX Red ABS","MX Black ABS","MX Red 필터","MX Brown ABS"][rawValue] }
+    var type: String { ["무접점","리니어","택타일","클릭키","리니어","리니어","리니어","택타일"][rawValue] }
+    var tuning: Float { [0.96,0.89,1.02,1.0,0.92,1.05,0.92,1.09][rawValue] }
 }
 
 private final class SampleBank {

@@ -15,4 +15,4 @@ Pado for Windows 10 / 11 (x64)
 F10 설정 / Tab 조절 항목 이동 / ← → 값 변경 / 재생 버튼에서 Enter 미리 듣기
 
 음원 출처 및 편집 내역은 Credits.txt와 Mechvibes-LICENSE.txt를 참고하세요.
-https://github.com/chpark-ML/Pado
+https://github.com/chpark-ML/pado

@@ -3,6 +3,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 
+#define PADO_BANK_COUNT 8
 typedef struct PadoMixer PadoMixer;
 PadoMixer *pado_create(void);
 bool pado_load(PadoMixer *m, unsigned bank, const uint8_t *bytes, size_t length);

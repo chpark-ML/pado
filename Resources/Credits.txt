@@ -12,3 +12,7 @@ Pebble  ·  topre-purple-hybrid-pbt
 Walnut  ·  cherrymx-black-pbt
 Linen   ·  cherrymx-brown-pbt
 Glacier ·  cherrymx-blue-abs
+Velvet  ·  cherrymx-red-abs (softened highs)
+Bubble  ·  cherrymx-black-abs (shorter decay)
+Hush    ·  cherrymx-red-abs (filtered, damped quiet variation)
+Coral   ·  cherrymx-brown-abs (shorter decay)

@@ -1,4 +1,4 @@
-"""Rebuild the four bundled PCM banks. Development only. Requires numpy and ffmpeg."""
+"""Rebuild the bundled PCM banks. Development only. Requires numpy and ffmpeg."""
 import json
 import struct
 import subprocess
@@ -15,6 +15,10 @@ PACKS = {
     'Walnut': ('cherrymx-black-pbt', 8500),
     'Linen': ('cherrymx-brown-pbt', 12800),
     'Glacier': ('cherrymx-blue-abs', 15800),
+    'Velvet': ('cherrymx-red-abs', 4900),
+    'Bubble': ('cherrymx-black-abs', 9600),
+    'Hush': ('cherrymx-red-abs', 2100),
+    'Coral': ('cherrymx-brown-abs', 14700),
 }
 # Rows use macOS virtual key codes, independent of the active input method.
 ROWS = [
@@ -89,6 +93,20 @@ def soft_space(pcm, up):
     x[:12] *= np.linspace(0,1,12)
     return np.rint(x*(.50 if up else .79)).clip(-32767,32767).astype('<i2').tobytes()
 
+def voice(pcm, title, up):
+    # Keep the switch attack, with different decay and brightness for each voicing.
+    x = np.frombuffer(pcm, '<i2').astype(float)
+    ms = np.arange(len(x)) / 48
+    if title == 'Hush':
+        x *= (.21 if up else .35) * np.exp(-ms/17)
+    elif title == 'Velvet':
+        x *= (.72 if up else .94) * np.exp(-ms/95)
+    elif title == 'Bubble':
+        x *= (1 + .14*np.exp(-((ms-4)/3)**2)) * np.exp(-ms/30)
+    elif title == 'Coral':
+        x *= np.exp(-ms/46)
+    return np.rint(x).clip(-32767,32767).astype('<i2').tobytes()
+
 for title,(pack,cutoff) in PACKS.items():
     d = json.loads(source(pack,'json','config.json').read_text())['definitions']
     raw = subprocess.check_output(['ffmpeg','-loglevel','error','-i',str(source(pack,'ogg','sound.ogg')),
@@ -102,7 +120,7 @@ for title,(pack,cutoff) in PACKS.items():
             (a,_),(_,b) = d[key]['timing']
             recording = signal[round(a*48):round(b*48)]
             for up, part in enumerate(split(recording, title == 'Pebble')):
-                pcm = trim(part, up)
+                pcm = voice(trim(part, up),title,up)
                 if key == "Space":
                     pcm = soft_space(pcm,up)
                 bank += struct.pack('<BBhI',code,up,round(position*100),len(pcm)//2) + pcm

@@ -19,7 +19,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         panel.animates = false
         panel.appearance = NSAppearance(named:.darkAqua)
         panel.contentViewController = NSHostingController(rootView:Panel(model:studio))
-        panel.contentSize = NSSize(width:368,height:548)
+        panel.contentSize = NSSize(width:368,height:628)
         panel.delegate = self
         studio.onStatus = { [weak self] in self?.drawStatus() }
         if CommandLine.arguments.contains("--background") {

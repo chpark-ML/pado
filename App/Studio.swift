@@ -3,7 +3,7 @@ import Combine
 import ServiceManagement
 
 struct Controls: Codable {
-    var selection = 0
+    var selection = Switch.walnut.rawValue
     var volume = 0.40
     var pitch = 0.0
     var width = 0.46
@@ -13,7 +13,7 @@ struct Controls: Codable {
     var everywhere = true
     var builtIn: Bool?
     var mutedApps: [String:String]?
-    var sound: Switch { Switch(rawValue: selection) ?? .pebble }
+    var sound: Switch { Switch(rawValue: selection) ?? .walnut }
 }
 
 final class Studio: ObservableObject {

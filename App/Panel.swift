@@ -76,13 +76,13 @@ struct Panel: View {
     var body: some View {
         VStack(spacing:0) {
             header
-            if model.settings { settings.frame(height:430) } else { instrument }
+            if model.settings { settings.frame(height:510) } else { instrument }
             Spacer(minLength:0)
             Divider().overlay(.white.opacity(0.04))
             footer
         }
         .padding(.horizontal,18)
-        .frame(width:368,height:548)
+        .frame(width:368,height:628)
         .background(Color.ink)
         .foregroundStyle(Color.white)
         .buttonStyle(PressStyle())
@@ -130,7 +130,7 @@ struct Panel: View {
                 HStack(alignment:.center) {
                     VStack(alignment:.leading,spacing:3) {
                         Text(sound.name).font(.system(size:24,weight:.semibold,design:.rounded))
-                        Text("\(sound.source)  ·  \(sound.type)").font(.system(size:12,weight:.medium))
+                        Text("\(sound.type)  ·  \(sound.character)  ·  \(sound.source)").font(.system(size:12,weight:.medium))
                             .foregroundStyle(.white.opacity(0.7))
                     }
                     Spacer()
@@ -146,24 +146,7 @@ struct Panel: View {
             .frame(height:184)
             .clipShape(RoundedRectangle(cornerRadius:17,style:.continuous))
             .overlay(RoundedRectangle(cornerRadius:17,style:.continuous).strokeBorder(.white.opacity(0.08)))
-            HStack(spacing:8) {
-                ForEach(Switch.allCases) { item in
-                    let chosen = item == sound
-                    Button { model.select(item) } label: {
-                        VStack(spacing:7) {
-                            Keycap(sound:item,size:31,mini:true)
-                            Text(item.name).font(.system(size:11,weight:.medium,design:.rounded))
-                                .foregroundStyle(chosen ? accent : .quiet)
-                        }
-                        .frame(maxWidth:.infinity).frame(height:72)
-                        .background(chosen ? accent.opacity(0.09) : Color.white.opacity(0.04),
-                                    in:RoundedRectangle(cornerRadius:12))
-                        .overlay(RoundedRectangle(cornerRadius:12)
-                            .strokeBorder(chosen ? accent.opacity(0.8) : Color.white.opacity(0.035)))
-                    }.help(item.source).accessibilityLabel(item.name)
-                    .accessibilityAddTraits(chosen ? .isSelected : [])
-                }
-            }.padding(.top,12)
+            presetGrid.padding(.top,12)
             VStack(spacing:10) {
                 Dial(symbol:"speaker.wave.2.fill", title:"음량",color:accent,value:$model.prefs.volume,ended:model.tap)
                 Dial(symbol:"waveform", title:"음높이",color:accent,value:$model.prefs.pitch,bipolar:true,ended:model.tap)
@@ -171,6 +154,36 @@ struct Panel: View {
                 Dial(symbol:"hifispeaker.2", title:"좌우 폭",color:accent,value:$model.prefs.width,ended:model.tap)
             }.padding(.top,20)
         }
+    }
+
+    private var presetGrid: some View {
+        VStack(spacing:8) {
+            ForEach(0..<2, id: \.self) { row in
+                HStack(spacing:8) {
+                    ForEach(0..<4, id: \.self) { column in
+                        presetButton(Switch.displayOrder[row*4+column])
+                    }
+                }
+            }
+        }
+    }
+
+    private func presetButton(_ item: Switch) -> some View {
+        let chosen = item == sound
+        return Button { model.select(item) } label: {
+            VStack(spacing:3) {
+                Keycap(sound:item,size:25,mini:true)
+                Text(item.name).font(.system(size:12,weight:.semibold,design:.rounded))
+                Text(item.character).font(.system(size:10,weight:.medium))
+                    .foregroundStyle(chosen ? accent : .quiet)
+            }
+            .frame(maxWidth:.infinity).frame(height:72)
+            .background(chosen ? accent.opacity(0.09) : Color.white.opacity(0.04),
+                        in:RoundedRectangle(cornerRadius:12))
+            .overlay(RoundedRectangle(cornerRadius:12)
+                .strokeBorder(chosen ? accent.opacity(0.8) : Color.white.opacity(0.035)))
+        }.help(item.source + " · " + item.type + " · " + item.character).accessibilityLabel(item.name + " " + item.character)
+        .accessibilityAddTraits(chosen ? .isSelected : [])
     }
 
     private func option(_ title: String, _ state: Binding<Bool>) -> some View {
@@ -224,7 +237,7 @@ struct Panel: View {
             } label: { Label("소리 설정 초기화",systemImage:"arrow.counterclockwise") }
             Spacer(minLength:0)
             VStack(alignment:.leading, spacing:6) {
-                Text("Pado   1.1").font(.system(size:13,weight:.bold,design:.rounded))
+                Text("Pado   1.2").font(.system(size:13,weight:.bold,design:.rounded))
                 Button {
                     if let url = Bundle.main.url(forResource:"Credits",withExtension:"txt") {
                         NSWorkspace.shared.open(url)

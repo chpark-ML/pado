@@ -10,7 +10,7 @@ using Microsoft::WRL::ComPtr;
 bool Audio::load() {
     if (!quit || !mixer) return false;
     HMODULE module = GetModuleHandleW(nullptr);
-    for (unsigned i=0; i<4; ++i) {
+    for (unsigned i=0; i<PADO_BANK_COUNT; ++i) {
         HRSRC file = FindResourceW(module,MAKEINTRESOURCEW(100+i),RT_RCDATA);
         if (!file) return false;
         HGLOBAL resource = LoadResource(module,file);

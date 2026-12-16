@@ -5,12 +5,13 @@
 #include <algorithm>
 #include <cwchar>
 
-constexpr int Width=384, Height=580;
-constexpr int trackLeft=125,trackRight=305,firstRow=372,rowHeight=37;
+constexpr int Width=384, Height=662;
+constexpr int trackLeft=125,trackRight=305,firstRow=454,rowHeight=37;
 constexpr wchar_t windowName[]=L"Pado";
+constexpr int displayOrder[]={1,4,5,6,0,2,7,3};
 struct Panel {
     bool enabled=true, background=true, modifiers=true;
-    int bank=0;
+    int bank=1;
     int levels[4]={40,50,48,46};
     bool pressed=false, demo=false, audioReady=false, listening=false;
     int focus=-1;
@@ -24,10 +25,15 @@ struct Theme {
 };
 constexpr Theme themes[]={
     {L"Pebble",L"Topre Hybrid  ·  무접점",0xcffff1,0x8fe4d1,0x24685e},
-    {L"Walnut",L"MX Black  ·  리니어",0xffe4c4,0xffb77e,0x944126},
-    {L"Linen",L"MX Brown  ·  택타일",0xfff4de,0xf0daab,0x916e3c},
-    {L"Glacier",L"MX Blue  ·  클릭",0xdee6ff,0xafbcff,0x484f99}
+    {L"Walnut",L"리니어  ·  MX Black PBT",0xffe4c4,0xffb77e,0x944126},
+    {L"Linen",L"택타일  ·  MX Brown PBT",0xfff4de,0xf0daab,0x916e3c},
+    {L"Glacier",L"클릭키  ·  MX Blue ABS",0xdee6ff,0xafbcff,0x484f99},
+    {L"Velvet",L"리니어  ·  MX Red ABS",0xffe1ee,0xffacbf,0x983d65},
+    {L"Bubble",L"리니어  ·  MX Black ABS",0xf0ffc4,0xb9df79,0x4e742d},
+    {L"Hush",L"리니어  ·  MX Red 필터",0xe6f3f5,0xb1c9d4,0x435b6c},
+    {L"Coral",L"택타일  ·  MX Brown ABS",0xffdfc9,0xff937b,0x9c342c}
 };
+constexpr const wchar_t *character[]={L"Thocky",L"Thocky",L"Poppy",L"Clicky",L"Creamy",L"Poppy",L"Silent",L"Clacky"};
 constexpr DWORD white=0xf7f7fb, gray=0xb0b3c1;
 inline Color rgb(DWORD c) { return Color(0xff000000|c); }
 inline void box(Graphics &g, float x,float y,float w,float h,float r,DWORD top,DWORD bottom,
@@ -106,18 +112,21 @@ inline void draw(Graphics &g, const Panel &p) {
     }
     cap(g,p.bank,192,126,100,false,p.pressed);
     text(g,t.name,34,181,220,38,24,white,true);
-    text(g,t.type,35,216,230,24,12,gray);
+    wchar_t detail[96];
+    swprintf(detail,96,L"%ls  ·  %ls",t.type,character[p.bank]);
+    text(g,detail,35,216,261,24,12,gray);
     g.FillEllipse(&tint,305,191,42,42);
     Point triangle[]={{321,203},{321,221},{336,212}};
     if (p.demo) g.FillRectangle(&dark,319,205,14,14);
     else g.FillPolygon(&dark,triangle,3);
-    for (int i=0;i<4;i++) {
-        int x=18+i*89;
+    for (int tile=0;tile<8;tile++) {
+        int i=displayOrder[tile],x=18+(tile%4)*89,y=267+(tile/4)*82;
         bool selected=i==p.bank;
         DWORD bg=selected?0x2c3138:0x202129;
-        box(g,x,267,81,74,12,bg,bg,selected?t.mid:0x2b2d34);
-        cap(g,i,x+40,291,31,true);
-        text(g,themes[i].name,x,310,81,22,12,selected?t.mid:gray,true,StringAlignmentCenter);
+        box(g,x,y,81,74,12,bg,bg,selected?t.mid:0x2b2d34);
+        cap(g,i,x+40,y+18,25,true);
+        text(g,themes[i].name,x,y+32,81,19,12,white,true,StringAlignmentCenter);
+        text(g,character[i],x,y+50,81,17,11,selected?t.mid:gray,false,StringAlignmentCenter);
     }
     const wchar_t *labels[]={L"음량",L"음높이",L"키 뗄 때",L"좌우 폭"};
     for (int i=0;i<4;i++) {
@@ -135,12 +144,12 @@ inline void draw(Graphics &g, const Panel &p) {
         text(g,value,313,y-15,53,30,13,gray,false,StringAlignmentFar);
     }
     Pen rule(rgb(0x333541),1);
-    g.DrawLine(&rule,18,515,366,515);
+    g.DrawLine(&rule,18,597,366,597);
     const wchar_t *status=!p.enabled?L"일시 정지":!p.listening?L"키보드 연결 실패":
         !p.audioReady?L"오디오 연결 중":p.background?L"백그라운드에서 재생 중":L"Pado 창에서만 재생";
-    g.FillEllipse(p.enabled&&p.listening&&p.audioReady?&tint:&whiteBrush,21,544,7,7);
-    text(g,status,37,529,230,36,13,gray);
-    text(g,L"종료",302,530,60,34,13,gray,false,StringAlignmentCenter);
+    g.FillEllipse(p.enabled&&p.listening&&p.audioReady?&tint:&whiteBrush,21,626,7,7);
+    text(g,status,37,611,230,36,13,gray);
+    text(g,L"종료",302,612,60,34,13,gray,false,StringAlignmentCenter);
     if (p.focus>=0) {
         Pen ring(rgb(t.mid),1.5f);
         if(p.focus<4) g.DrawRectangle(&ring,17,firstRow+rowHeight*p.focus-16,350,32);

@@ -2,7 +2,7 @@
 
 macOS 메뉴바와 Windows 시스템 트레이에서 키보드 타건음을 재생합니다. 패널을 숨겨도 다른 앱에서 타이핑할 때 소리가 납니다.
 
-[네 가지 타건음 비교하기 · WAV, 8초](https://github.com/chpark-ML/Pado/raw/refs/heads/main/Pado-demo.wav)
+[여덟 가지 타건음 비교하기 · WAV, 16초](https://github.com/chpark-ML/pado/raw/refs/heads/main/Pado-demo.wav)
 
 | macOS | Windows |
 | --- | --- |
@@ -10,27 +10,27 @@ macOS 메뉴바와 Windows 시스템 트레이에서 키보드 타건음을 재�
 
 ## 설치
 
-기존 Pado가 실행 중이면 먼저 종료하세요. 두 설치 스크립트는 관리자 권한 없이 [1.1.0 릴리스](https://github.com/chpark-ML/Pado/releases/tag/v1.1.0) 파일을 내려받고 SHA-256을 대조한 뒤 설치합니다. macOS는 로컬 서명이며 공증되지 않았고 Windows 실행 파일은 서명되지 않았습니다. 실행 전에 [macOS 스크립트](install.sh)와 [Windows 스크립트](install.ps1)를 확인할 수 있습니다.
+기존 Pado가 실행 중이면 먼저 종료하세요. 두 설치 스크립트는 관리자 권한 없이 [1.1.0 릴리스](https://github.com/chpark-ML/pado/releases/tag/v1.1.0) 파일을 내려받고 SHA-256을 대조한 뒤 설치합니다. macOS는 로컬 서명이며 공증되지 않았고 Windows 실행 파일은 서명되지 않았습니다. 실행 전에 [macOS 스크립트](install.sh)와 [Windows 스크립트](install.ps1)를 확인할 수 있습니다.
 
 ### macOS 14 이상 · Apple Silicon 및 Intel
 
 터미널에서 실행하면 `~/Applications/Pado.app`에 설치됩니다.
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/chpark-ML/Pado/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/chpark-ML/pado/main/install.sh | bash
 ```
 
-처음 실행할 때 **입력 모니터링**을 허용하세요. 업데이트 후 권한을 다시 요청받으면 시스템 설정에서 기존 항목을 제거한 후 새 앱을 추가하세요. [macOS ZIP 직접 받기](https://github.com/chpark-ML/Pado/releases/download/v1.1.0/Pado-macOS.zip)
+처음 실행할 때 **입력 모니터링**을 허용하세요. 업데이트 후 권한을 다시 요청받으면 시스템 설정에서 기존 항목을 제거한 후 새 앱을 추가하세요. [macOS ZIP 직접 받기](https://github.com/chpark-ML/pado/releases/download/v1.1.0/Pado-macOS.zip)
 
 ### Windows 10 · 11 x64
 
 PowerShell에서 실행하면 `%LOCALAPPDATA%\Programs\Pado`에 설치되고 시작 메뉴에 등록됩니다.
 
 ```powershell
-curl.exe -fsSL https://raw.githubusercontent.com/chpark-ML/Pado/main/install.ps1 | Out-String | Invoke-Expression
+curl.exe -fsSL https://raw.githubusercontent.com/chpark-ML/pado/main/install.ps1 | Out-String | Invoke-Expression
 ```
 
-[Windows ZIP 직접 받기](https://github.com/chpark-ML/Pado/releases/download/v1.1.0/Pado-Windows-x64.zip)로 설치 없이 실행할 수도 있습니다. 압축을 풀고 `Pado.exe`를 여세요.
+[Windows ZIP 직접 받기](https://github.com/chpark-ML/pado/releases/download/v1.1.0/Pado-Windows-x64.zip)로 설치 없이 실행할 수도 있습니다. 압축을 풀고 `Pado.exe`를 여세요.
 
 - ‘−’ 또는 Esc로 창을 숨깁니다. 시스템 트레이의 Pado 아이콘을 클릭하면 다시 열립니다.
 - 설정 또는 트레이 우클릭 메뉴에서 **백그라운드에서 재생**과 **보조 키 소리**를 변경합니다. 완전히 닫으려면 **종료**를 선택합니다.
@@ -42,8 +42,8 @@ curl.exe -fsSL https://raw.githubusercontent.com/chpark-ML/Pado/main/install.ps1
 Xcode Command Line Tools와 macOS 14 이상 SDK가 필요합니다. 음원과 아이콘은 저장소에 포함되어 있습니다.
 
 ```sh
-git clone https://github.com/chpark-ML/Pado.git
-cd Pado
+git clone https://github.com/chpark-ML/pado.git
+cd pado
 ./build.sh
 open dist/Pado.app
 ```
@@ -59,18 +59,24 @@ open dist/Pado.app
 
 블루투스 출력은 기기와 코덱에 따라 지연이 생깁니다. Mac에서는 설정의 **타건음만 Mac 내장 출력으로 재생**을 켜면 다른 앱은 원래 출력 장치를 계속 사용합니다. 내장 스피커에서 주변 사람에게도 소리가 들릴 수 있어 기본값은 꺼짐입니다. Windows에서는 장치가 지원하면 짧은 WASAPI 공유 모드 주기를 요청하고, 지원하지 않으면 표준 경로를 사용합니다.
 
-`python3 Tools/onset.py`는 400개 녹음이 각 최대 진폭의 40%에 처음 도달하기까지 걸린 시간을 측정합니다. 키보드 하드웨어, 운영체제, 출력 장치 지연은 이 값에 포함되지 않습니다.
+`python3 Tools/onset.py`는 800개 누름 음원이 각 최대 진폭의 40%에 처음 도달하기까지 걸린 시간을 측정합니다. 키보드 하드웨어, 운영체제, 출력 장치 지연은 이 값에 포함되지 않습니다.
 
 ## 소리 비교
 
-| 데모 구간 | 프리셋 | 녹음 원본 |
-| --- | --- | --- |
-| 0~2초 | Pebble | Topre Purple Hybrid PBT |
-| 2~4초 | Walnut | Cherry MX Black PBT |
-| 4~6초 | Linen | Cherry MX Brown PBT |
-| 6~8초 | Glacier | Cherry MX Blue ABS |
+첫 줄은 네 가지 리니어 음색입니다. 새로 설치하면 **Walnut**으로 시작합니다. 업데이트하면 기존 선택을 유지합니다. 타건음 유형은 Pado에서 들리는 음색을 설명하며 기계식 스위치의 규격이 아닙니다.
 
-비교용 WAV는 같은 타건 패턴을 네 번 렌더링했습니다. 앱은 반복음에 작은 음높이와 음량 변화를 줍니다. 데모의 음량은 55%, 앱 기본 음량은 40%입니다.
+| 데모 구간 | 프리셋 | 스위치 | 타건음 | 녹음 원본과 특징 |
+| --- | --- | --- | --- | --- |
+| 0~2초 | Walnut | 리니어 | Thocky | Cherry MX Black PBT · 낮고 묵직함 |
+| 2~4초 | Velvet | 리니어 | Creamy | Cherry MX Red ABS · 부드러운 고음 |
+| 4~6초 | Bubble | 리니어 | Poppy | Cherry MX Black ABS · 짧고 통통 튐 |
+| 6~8초 | Hush | 리니어 | Silent | Cherry MX Red ABS · 고음과 잔향을 줄인 저소음 가공 |
+| 8~10초 | Pebble | 무접점 | Thocky | Topre Purple Hybrid PBT · 둥글고 깊음 |
+| 10~12초 | Linen | 택타일 | Poppy | Cherry MX Brown PBT · 가벼운 반발음 |
+| 12~14초 | Coral | 택타일 | Clacky | Cherry MX Brown ABS · 또렷하고 경쾌함 |
+| 14~16초 | Glacier | 클릭키 | Clicky | Cherry MX Blue ABS · 선명한 클릭 |
+
+비교용 WAV는 같은 타건 패턴을 여덟 번 렌더링했습니다. 앱은 반복음에 작은 음높이와 음량 변화를 줍니다. 데모의 음량은 55%, 앱 기본 음량은 40%입니다.
 
 ## 권한과 데이터
 
@@ -90,7 +96,7 @@ open dist/Pado.app
 ```
 
 - 빌드한 맥의 아키텍처에 맞춰 로컬 서명합니다. 공증된 배포판이 아닙니다. 다시 빌드한 뒤 입력 모니터링이 동작하지 않으면 기존 항목을 제거하고 새 앱을 추가합니다.
-- 테스트는 C 믹서, 800개 음원, 좌우 배치, 과부하 처리, 일시 정지, 실제 AVAudioEngine 오프라인 렌더링과 시작을 검사합니다. 비교용 WAV도 갱신합니다. Python 3가 필요합니다.
+- 테스트는 C 믹서, 1,600개 음원, 좌우 배치, 과부하 처리, 일시 정지, 실제 AVAudioEngine 오프라인 렌더링과 시작을 검사합니다. 비교용 WAV도 갱신합니다. Python 3가 필요합니다.
 - `python3 Tools/prepare.py`는 원본을 다시 내려받아 PCM 음원 뱅크를 생성합니다. NumPy와 FFmpeg가 필요합니다. `Tools/icon.sh`는 SwiftUI 디자인에서 아이콘과 개발용 미리보기를 생성합니다.
 - `Tools/compiler.sh`는 일부 Command Line Tools의 SwiftBridging 선언 중복을 감지하면 현재 빌드에만 가상 파일 오버레이를 적용합니다.
 

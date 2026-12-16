@@ -4,7 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { BANKS=4, KEYS=128, QUEUE=128, VOICES=48 };
+enum { BANKS=PADO_BANK_COUNT, KEYS=128, QUEUE=128, VOICES=48 };
 typedef struct { float *pcm; unsigned frames; float pan; } Sample;
 typedef struct { Sample *sample; float position, step, left, right; } Voice;
 

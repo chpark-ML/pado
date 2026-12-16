@@ -9,7 +9,7 @@ import SwiftUI
     let model = Studio()
     let view = NSHostingView(rootView:Panel(model:model))
     view.appearance = NSAppearance(named:.darkAqua)
-    let rect = NSRect(x:0,y:0,width:368,height:548)
+    let rect = NSRect(x:0,y:0,width:368,height:628)
     let window = NSWindow(contentRect:rect, styleMask:.borderless, backing:.buffered, defer:false)
     window.contentView = view
     for mode in ["Preview","Settings"] {

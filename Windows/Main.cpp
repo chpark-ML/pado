@@ -30,7 +30,7 @@ int readSetting(const wchar_t *name,int fallback,int maximum) {
     return static_cast<int>(value);
 }
 void loadSettings() {
-    panel.bank=readSetting(L"Bank",0,3);
+    panel.bank=readSetting(L"Bank",1,PADO_BANK_COUNT-1);
     panel.enabled=readSetting(L"Enabled",1,1);
     panel.background=readSetting(L"Background",1,1);
     panel.modifiers=readSetting(L"Modifiers",1,1);
@@ -83,7 +83,7 @@ void sync(HWND hwnd) {
 }
 void play(HWND hwnd,int key,bool up) {
     if(!panel.enabled || !audio.ready) return;
-    constexpr float tuning[]={.96f,.89f,1.02f,1.f};
+    constexpr float tuning[]={.96f,.89f,1.02f,1.f,.92f,1.05f,.92f,1.09f};
     auto random=[]() { return float(std::rand())/RAND_MAX; };
     float pitch=(panel.levels[1]-50)*.08f;
     float rate=tuning[panel.bank]*std::exp2(pitch/12)*(.981f+.038f*random());
@@ -202,12 +202,12 @@ void click(HWND hwnd,int x,int y) {
         else if(x>=204) menu(hwnd);
         else { ReleaseCapture(); SendMessageW(hwnd,WM_NCLBUTTONDOWN,HTCAPTION,0); }
     } else if(y>=57 && y<=253 && x>=18 && x<=366) toggleDemo(hwnd);
-    else if(y>=267 && y<=341 && x>=18 && x<=366) choose(hwnd,(x-18)/89);
+    else if(y>=267 && y<=423 && x>=18 && x<=366) choose(hwnd,displayOrder[4*((y-267)/82)+(x-18)/89]);
     else if(y>=firstRow-16 && y<=firstRow+rowHeight*3+16 && x>=trackLeft-10 && x<=trackRight+10) {
         drag=(y-firstRow+rowHeight/2)/rowHeight;
         SetCapture(hwnd);
         slide(hwnd,x);
-    } else if(y>=520) {
+    } else if(y>=602) {
         if(x>=300) DestroyWindow(hwnd);
         else if(!panel.enabled) toggle(hwnd);
         else menu(hwnd);
@@ -305,7 +305,7 @@ int smoke() {
     DestroyWindow(hidden);
     if(!sink || registered) return 9;
     float l[2048],r[2048];
-    for(unsigned b=0;b<4;b++) {
+    for(unsigned b=0;b<PADO_BANK_COUNT;b++) {
         pado_reset(audio.mixer);
         if(!pado_note(audio.mixer,b,0,false,1,.4f,.8f)) return 2;
         pado_render(audio.mixer,l,r,2048);

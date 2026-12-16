@@ -6,8 +6,8 @@
 #include <string.h>
 
 static float l[16384],r[16384];
-static const char *banks[]={"Pebble","Walnut","Linen","Glacier"};
-static const float tuning[]={.96f,.89f,1.02f,1};
+static const char *banks[]={"Pebble","Walnut","Linen","Glacier","Velvet","Bubble","Hush","Coral"};
+static const float tuning[]={.96f,.89f,1.02f,1,.92f,1.05f,.92f,1.09f};
 static float energy(const float *buf, int n) {
     float s=0;
     for(int i=0;i<n;i++) {
@@ -39,7 +39,7 @@ static void load(PadoMixer *m,unsigned b) {
         assert(pado_note(m,b,data[off],data[off+1],1,.6f,0));
         pado_render(m,l,r,16384);
         assert(!memcmp(l,r,sizeof(l)) && energy(l,480)>.00001f);
-        assert(energy(l,16384)>.01f && l[16383]==0);
+        assert(energy(l,16384)>(b==6?.0001f:.01f) && l[16383]==0);
         off+=8+len*2;
         total++;
     }
@@ -53,7 +53,9 @@ static void demo(PadoMixer *m) {
     assert(out);
     const unsigned keys[]={0,3,8,40,49,34,38,37,12,36};
     const unsigned gaps[]={58,39,74,44,140,36,55,60,38,200};
-    for(unsigned b=0;b<4;b++) {
+    const unsigned order[]={1,4,5,6,0,2,7,3};
+    for(unsigned j=0;j<PADO_BANK_COUNT;j++) {
+        unsigned b=order[j];
         unsigned ms=0;
         for(int k=0;k<10;k++) {
             for(int up=0;up<=1;up++) {
@@ -77,10 +79,10 @@ static void demo(PadoMixer *m) {
 int main(void) {
     PadoMixer *m=pado_create();
     assert(m && !pado_note(m,0,1,false,1,1,1));
-    for(int b=0;b<4;b++) load(m,b);
+    for(int b=0;b<PADO_BANK_COUNT;b++) load(m,b);
     pado_render(m,l,r,16384);
     assert(energy(l,16384)==0 && energy(r,16384)==0);
-    assert(!pado_note(m,4,0,false,1,1,1));
+    assert(!pado_note(m,PADO_BANK_COUNT,0,false,1,1,1));
     assert(!pado_note(m,0,0,false,NAN,1,1));
     assert(!pado_note(m,0,0,false,1,0,1));
     assert(pado_note(m,0,0,false,1,1,1));
