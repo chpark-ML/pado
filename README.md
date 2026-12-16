@@ -50,7 +50,7 @@ curl.exe -fsSL https://github.com/chpark-ML/pado/releases/latest/download/instal
 | 좌우 클릭과 버튼 뗌 | Click | Click · Soft · Wheel · Pop |
 | 휠과 두 손가락 스크롤 | Wheel | Click · Soft · Wheel · Glide |
 
-[마우스 탭 보기](Docs/Sounds.png) · [8초 비교 음원 듣기](Docs/Pointer-demo.wav). 클릭 4개와 스크롤 4개를 카드 순서대로 1초씩 재생합니다. 두 플랫폼이 같은 [합성 코드](Core/Pointer.c)를 사용합니다.
+[macOS 마우스 탭](Docs/Sounds.png) · [Windows 마우스 탭](Windows/Mouse.png) · [8초 비교 음원 듣기](Docs/Pointer-demo.wav). 클릭 4개와 스크롤 4개를 카드 순서대로 1초씩 재생합니다. 두 플랫폼이 같은 [합성 코드](Core/Pointer.c)를 사용합니다.
 
 - 트랙패드에서도 기본으로 휠의 짧은 걸림음이 납니다. 손가락 속도에 따라 부드럽게 이어지는 마찰음을 원하면 스크롤에서 **Glide**를 선택하세요.
 - 1.5.0 테스트 버전에서 장치별로 설정했다면 기존에 켠 항목을 유지합니다. 자동 모드에서 두 장치 모두 켠 항목은 마우스 음량을 사용합니다.
