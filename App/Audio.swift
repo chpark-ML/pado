@@ -107,17 +107,42 @@ final class Audio {
                 }
                 precondition(energy[0] > energy[1] && energy[1] > 0.01)
             }
-            print("Offline stereo render passed")
+            for tone in 0..<Int(PADO_TONE_COUNT) {
+                for action in [PadoPress, PadoRelease, PadoScroll] {
+                    pado_reset(bank.pointer)
+                    pointer(PointerEvent(action: action, distance: 24), levels: PointerLevels(tone: tone))
+                    var energy = 0.0
+                    for _ in 0..<5 {
+                        let status = try engine.renderOffline(1024, to: buffer)
+                        precondition(status == .success)
+                        for i in 0..<Int(buffer.frameLength) {
+                            let value = Double(buffer.floatChannelData![0][i])
+                            energy += value * value
+                        }
+                    }
+                    precondition(energy > 0.001)
+                }
+            }
+            print("Offline keyboard and pointer stereo render passed")
         }
     #endif
     func stop() {
         engine.stop()
         pado_reset(bank.pointer)
     }
+    private var canPlay: Bool {
+        running && (pinnedDevice == nil || pinnedDevice == engine.outputNode.auAudioUnit.deviceID)
+    }
+
+    func pointer(_ event: PointerEvent, levels: PointerLevels) {
+        guard canPlay else { return }
+        pado_pointer(
+            bank.pointer, UInt32(levels.tone), event.action, event.right, Float(levels.volume),
+            event.distance, DispatchTime.now().uptimeNanoseconds / 1_000_000, Float(levels.pitch))
+    }
+
     func play(_ preset: Preset, key: UInt32, up: Bool, levels: PadoLevels) {
-        guard running, pinnedDevice == nil || pinnedDevice == engine.outputNode.auAudioUnit.deviceID else {
-            return
-        }
+        guard canPlay else { return }
         pado_strike(
             bank.pointer, UInt32(preset.id), key, up, levels, Float.random(in: -1...1),
             Float.random(in: 0...1))

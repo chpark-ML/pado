@@ -18,16 +18,18 @@ import SwiftUI
         currentOutput: {
             OutputDevice(id: 0, transport: kAudioDeviceTransportTypeBluetooth, name: "AirPods Pro")
         })
-    model.global = true
+    model.keyboardGlobal = true
+    model.pointerGlobal = true
     let view = NSHostingView(rootView: Panel(model: model))
     view.appearance = NSAppearance(named: .darkAqua)
     let rect = NSRect(x: 0, y: 0, width: 368, height: 628)
     let window = NSWindow(contentRect: rect, styleMask: .borderless, backing: .buffered, defer: false)
     window.contentView = view
-    for mode in ["Preview", "Settings", "InputSetup", "Recovery"] {
+    for mode in ["Preview", "Sounds", "Settings", "InputSetup", "Recovery"] {
         if mode == "Settings" { model.page = .settings }
+        if mode == "Sounds" { model.tab = .mouse }
         if mode == "InputSetup" {
-            model.global = false
+            model.keyboardGlobal = false
             model.showInputSetup()
         }
         if mode == "Recovery" {

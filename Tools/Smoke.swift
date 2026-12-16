@@ -4,6 +4,7 @@ import Foundation
 /// Development builds only.
 func runSmokeTest() throws {
     precondition(Preferences().sound.name == "Hush" && Preferences(selection: -1).sound.name == "Hush")
+    precondition(Preferences().volume == 2.51)
     let legacy = Data(
         """
         {"selection":1,"volume":0.72,"pitch":0,"width":0.46,"release":0.48,
@@ -14,6 +15,10 @@ func runSmokeTest() throws {
     let keys = try JSONSerialization.jsonObject(with: JSONEncoder().encode(saved)) as! [String: Any]
     precondition(keys["modifiers"] == nil && keys["builtIn"] == nil && keys["mutedApps"] == nil)
     precondition(saved.bluetoothOnly == nil)
+    precondition(
+        saved.inputs == InputSounds() && saved.inputs.keyboard && saved.inputs.click.enabled
+            && saved.inputs.scroll.enabled)
+    try verifyPointerInput()
     print("Hush default and legacy settings passed")
     try verifyBluetoothOutput()
     let engine = try Audio(at: Bundle.main.resourceURL!)

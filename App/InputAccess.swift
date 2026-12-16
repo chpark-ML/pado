@@ -5,8 +5,11 @@ import AppKit
 struct InputAccess {
     var granted: () -> Bool = { CGPreflightListenEventAccess() }
     var setMonitoring: (Input, Bool) -> Bool = { input, enabled in
-        input.setGlobal(enabled)
-        return input.global
+        input.setKeyboardMonitoring(enabled)
+        return input.keyboardGlobal
+    }
+    var setPointerMonitoring: (Input, NSEvent.EventTypeMask) -> Bool = { input, mask in
+        input.setPointerMonitoring(mask)
     }
     var request: () -> Void = { _ = CGRequestListenEventAccess() }
     var openSettings: () -> Bool = {

@@ -11,11 +11,17 @@ struct Preferences: Codable {
     var enabled = true
     var everywhere = true
     var bluetoothOnly: Bool?
+    var inputSounds: InputSounds?
+    var inputs: InputSounds {
+        get { inputSounds ?? InputSounds() }
+        set { inputSounds = newValue }
+    }
 
     var sound: Preset { Preset(id: selection) ?? .standard }
     var levels: PadoLevels { PadoLevels(volume: volume, pitch: pitch, release: release, width: width) }
 
     mutating func resetLevels() {
+        inputs = InputSounds()
         let standard = pado_default_levels()
         (volume, pitch, release, width) = (standard.volume, standard.pitch, standard.release, standard.width)
     }

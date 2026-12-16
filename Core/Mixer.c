@@ -1,4 +1,5 @@
 #include "Mixer.h"
+#include "Pointer.h"
 #include <math.h>
 #include <stdatomic.h>
 #include <stdlib.h>
@@ -31,6 +32,11 @@ typedef struct {
 
 struct PadoMixer {
     Sample clips[BANKS][KEYS][2];
+    float pointerPCM[PointerCount][PointerFrames + 1];
+    Sample pointer[PointerCount];
+    uint64_t lastGlide, nextWheel;
+    _Atomic float glideTarget, glideRate;
+    PadoGlide glide;
     Voice events[QUEUE], voices[VOICES];
     atomic_uint head, tail;
 };
@@ -38,6 +44,11 @@ struct PadoMixer {
 PadoMixer *pado_create(void) {
     PadoMixer *m = calloc(1, sizeof(*m));
     if (m) {
+        pado_synthesize(m->pointerPCM);
+        for (int i = 0; i < PointerCount; i++)
+            m->pointer[i] = (Sample){m->pointerPCM[i], PointerFrames, 0};
+        atomic_init(&m->glideTarget, 0);
+        atomic_init(&m->glideRate, 1);
         atomic_init(&m->head, 0);
         atomic_init(&m->tail, 0);
     }
@@ -47,6 +58,9 @@ PadoMixer *pado_create(void) {
 void pado_reset(PadoMixer *m) {
     atomic_store(&m->head, 0);
     atomic_store(&m->tail, 0);
+    m->lastGlide = m->nextWheel = 0;
+    atomic_store(&m->glideTarget, 0);
+    m->glide = (PadoGlide){0};
     memset(m->voices, 0, sizeof(m->voices));
     memset(m->events, 0, sizeof(m->events));
 }
@@ -89,21 +103,70 @@ bool pado_load(PadoMixer *m, unsigned b, const uint8_t *data, size_t n) {
     return off == n && m->clips[b][0][0].pcm && m->clips[b][0][1].pcm;
 }
 
+static bool enqueue(PadoMixer *m, Sample *clip, float rate, float gain, float pan) {
+    unsigned head = atomic_load_explicit(&m->head, memory_order_relaxed);
+    unsigned next = (head + 1) % QUEUE;
+    if (next == atomic_load_explicit(&m->tail, memory_order_acquire)) return false;
+    m->events[head] = (Voice){clip, 0, rate, gain * sqrtf(1 - pan), gain * sqrtf(1 + pan)};
+    atomic_store_explicit(&m->head, next, memory_order_release);
+    return true;
+}
+
 bool pado_note(PadoMixer *m, unsigned b, unsigned k, bool up, float rate, float gain, float width) {
     // Playback varies each stroke by up to 10% before the output limiter.
     if (b >= BANKS || !(rate >= .5f && rate <= 2) || !(gain > 0 && gain <= maxVolume * 1.10f) ||
         !(width >= 0 && width <= 1))
         return false;
-    unsigned head = atomic_load_explicit(&m->head, memory_order_relaxed);
-    unsigned next = (head + 1) % QUEUE;
-    if (next == atomic_load_explicit(&m->tail, memory_order_acquire)) return false;
     Sample *clip = &m->clips[b][k < KEYS ? k : 0][up];
     if (!clip->pcm) clip = &m->clips[b][0][up];
     if (!clip->pcm) return false;
-    float pan = clip->pan * width * .86f;
-    m->events[head] = (Voice){clip, 0, rate, gain * sqrtf(1 - pan), gain * sqrtf(1 + pan)};
-    atomic_store_explicit(&m->head, next, memory_order_release);
-    return true;
+    return enqueue(m, clip, rate, gain, clip->pan * width * .86f);
+}
+
+bool pado_pointer(PadoMixer *m, unsigned tone, PadoAction action, bool right, float volume,
+                  float distance, uint64_t time_ms, float pitch) {
+    if (tone >= PADO_TONE_COUNT || !(volume > 0 && volume <= 1) || !(pitch >= -4 && pitch <= 4))
+        return false;
+    float tuning = exp2f(pitch / 12);
+    int clip = tone == PADO_CLICK   ? MouseDown
+               : tone == PADO_SOFT  ? PadDown
+               : tone == PADO_WHEEL ? Wheel
+                                    : Pop;
+    if (action == PadoScroll) {
+        if (!(distance > 0 && isfinite(distance))) return false;
+        if (tone == PADO_POP_GLIDE) {
+            // Treat one smooth gesture as one voice. A new event changes its
+            // target level instead of starting or queueing another sound.
+            uint64_t dt = time_ms - m->lastGlide;
+            m->lastGlide = time_ms;
+            float ms = !dt || dt > 60 ? 16 : fmaxf(6, (float)dt);
+            float speed = distance / ms;
+            float target = volume * sqrtf(speed / (1.1f + speed));
+            atomic_store_explicit(&m->glideRate, tuning, memory_order_relaxed);
+            atomic_store_explicit(&m->glideTarget, target, memory_order_release);
+            return true;
+        }
+        if (time_ms < m->nextWheel) return false;
+        bool rolling = m->nextWheel && time_ms - m->nextWheel < 55;
+        float gain = volume * (rolling ? .58f : 1) * sqrtf(fminf(1, distance));
+        float rate = .94f + .01f * (float)(time_ms % 13);
+        if (tone != PADO_WHEEL) gain *= .38f;
+        if (!enqueue(m, &m->pointer[clip], tuning * rate, gain, 0)) return false;
+        m->nextWheel = time_ms + 36;
+        return true;
+    }
+    if (action != PadoPress && action != PadoRelease) return false;
+    if (action == PadoRelease) {
+        if (tone == PADO_CLICK)
+            clip = MouseUp;
+        else if (tone == PADO_SOFT)
+            clip = PadUp;
+        else {
+            volume *= .52f;
+            tuning *= 1.18f;
+        }
+    }
+    return enqueue(m, &m->pointer[clip], tuning * (right ? .89f : 1), volume, right ? .12f : -.12f);
 }
 
 static inline float limit(float x) {
@@ -124,7 +187,9 @@ void pado_render(PadoMixer *m, float *left, float *right, unsigned frames) {
     }
     // Drop pathological bursts rather than replaying them after the user stops.
     atomic_store_explicit(&m->tail, head, memory_order_release);
-    bool active = false;
+    float target = atomic_exchange_explicit(&m->glideTarget, 0, memory_order_acquire);
+    float rate = atomic_load_explicit(&m->glideRate, memory_order_relaxed);
+    bool active = pado_glide_render(&m->glide, target, rate, left, right, frames);
     for (int i = 0; i < VOICES; i++) {
         Voice *v = &m->voices[i];
         Sample *s = v->sample;

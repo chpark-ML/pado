@@ -36,6 +36,6 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: panel-preview
-          path: .build/Windows.png
+          path: .build/Windows*.png
           include-hidden-files: true
           if-no-files-found: error

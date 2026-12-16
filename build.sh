@@ -6,7 +6,7 @@ source Tools/compiler.sh
 if [[ "${1:-}" == "--dev" ]]; then
     bundle=.build/PadoDev.app
     compile_pado "$native_target" .build/PadoDev -D DEVELOPMENT -Onone \
-        Tools/Art.swift Tools/Smoke.swift Tests/OutputTests.swift Tests/InputAccessTests.swift
+        Tools/Art.swift Tools/Smoke.swift Tests/OutputTests.swift Tests/InputAccessTests.swift Tests/PointerTests.swift
     assemble_bundle "$bundle" .build/PadoDev
     plutil -replace CFBundleIdentifier -string local.pado.keys.dev "$bundle/Contents/Info.plist"
     plutil -replace CFBundleName -string PadoDev "$bundle/Contents/Info.plist"

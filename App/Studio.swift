@@ -8,19 +8,32 @@ final class Studio: ObservableObject {
             prefs.save(to: defaults)
             if prefs.enabled != oldValue.enabled || prefs.everywhere != oldValue.everywhere
                 || prefs.bluetoothOnly != oldValue.bluetoothOnly
+                || prefs.inputs.keyboard != oldValue.inputs.keyboard
+                || prefs.inputs.pointerMask != oldValue.inputs.pointerMask
             {
+                stopPreview()
                 update()
             }
         }
     }
-    @Published var global = false
+    @Published var keyboardGlobal = false
+    @Published var pointerGlobal = false
+    var global: Bool { keyboardGlobal || pointerGlobal }
     @Published private(set) var waitingForBluetooth = false
     @Published private(set) var output: OutputDevice?
-    @Published var playing = false
+    var playing: Bool { preview != nil }
     @Published var pulse = false
+    @Published private(set) var pressedRight: Bool?
+    @Published private(set) var wheelTick = 0
     @Published var problem: String?
+    enum Tab { case keyboard, mouse }
+    @Published var tab = Tab.keyboard {
+        didSet { if oldValue != tab { stopPreview() } }
+    }
     enum Page { case instrument, settings, input }
-    @Published var page = Page.instrument
+    @Published var page = Page.instrument {
+        didSet { if page != .instrument { stopPreview() } }
+    }
     @Published private(set) var hasInputAccess = false
     @Published private(set) var resettingAccess = false
     @Published private(set) var accessError: String?
@@ -35,12 +48,17 @@ final class Studio: ObservableObject {
     private let input = Input()
     private var visible = false
     private var preview: Task<Void, Never>?
-    private var tapReturn: DispatchWorkItem?
     private var bounce: DispatchWorkItem?
     var onStatus: (() -> Void)?
     var sound: Preset { prefs.sound }
     var waitingForInput: Bool {
-        prefs.enabled && prefs.everywhere && !global && !waitingForBluetooth && problem == nil
+        prefs.enabled && prefs.inputs.keyboard && prefs.everywhere && !keyboardGlobal && !waitingForBluetooth
+            && problem == nil
+    }
+
+    var waitingForPointer: Bool {
+        prefs.enabled && prefs.everywhere && !prefs.inputs.pointerMask.isEmpty && !pointerGlobal
+            && !waitingForBluetooth && problem == nil
     }
 
     #if DEVELOPMENT
@@ -64,8 +82,16 @@ final class Studio: ObservableObject {
             problem = "음원을 불러올 수 없습니다."
         }
         input.onKey = { [weak self] code, up in
-            guard let self, self.prefs.enabled, self.global || self.visible else { return }
+            guard let self, self.prefs.enabled, self.prefs.inputs.keyboard,
+                self.keyboardGlobal || self.visible
+            else { return }
             self.hit(code, up)
+        }
+        input.onPointer = { [weak self] event in
+            guard let self, self.pointerGlobal || self.visible, self.prefs.enabled,
+                !self.waitingForBluetooth, let route = self.prefs.inputs.route(event)
+            else { return }
+            self.playPointer(event, levels: route)
         }
         input.listenLocally()
     }
@@ -97,8 +123,9 @@ final class Studio: ObservableObject {
         if !canPlay { stopPreview() }
         // Keep swallowing local letter keys to prevent the system alert while muted.
         input.auditioning = visible && prefs.enabled
-        hasInputAccess = prefs.everywhere && access.granted()
-        let shouldRun = canPlay && (visible || hasInputAccess)
+        let pointerMask: NSEvent.EventTypeMask = prefs.everywhere && canPlay ? prefs.inputs.pointerMask : []
+        hasInputAccess = prefs.everywhere && prefs.inputs.keyboard && access.granted()
+        let shouldRun = canPlay && (visible || hasInputAccess || !pointerMask.isEmpty)
         if shouldRun {
             do {
                 try audio?.start(on: restricted ? output?.id : nil)
@@ -108,8 +135,12 @@ final class Studio: ObservableObject {
             audio?.stop()
             if audio != nil { problem = nil }
         }
-        global = access.setMonitoring(input, shouldRun && hasInputAccess && audio?.running == true)
-        if global && !previouslyRequested { defaults.set(true, forKey: DefaultsKey.askedForBackground) }
+        let ready = shouldRun && audio?.running == true
+        keyboardGlobal = access.setMonitoring(input, ready && hasInputAccess)
+        pointerGlobal = access.setPointerMonitoring(input, ready ? pointerMask : [])
+        if keyboardGlobal && !previouslyRequested {
+            defaults.set(true, forKey: DefaultsKey.askedForBackground)
+        }
         if !waitingForInput {
             if page == .input { page = .instrument }
             accessError = nil
@@ -120,7 +151,7 @@ final class Studio: ObservableObject {
             (observeOutput && (output == nil || outputMonitor?.registered != true))
             || (visible && output?.name == nil) || (shouldRun && audio?.running == false)
         let retryInput = waitingForInput && (visible || previouslyRequested || hasInputAccess)
-        if retryOutput || retryInput {
+        if retryOutput || retryInput || waitingForPointer {
             if retry == nil {
                 retry = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in
                     self?.update()
@@ -202,49 +233,57 @@ final class Studio: ObservableObject {
         }
     }
 
-    func tap() {
-        guard prefs.enabled, !waitingForBluetooth else { return }
-        let key = UInt32(PADO_PREVIEW_KEY)
-        hit(key, false)
-        tapReturn?.cancel()
-        let release = DispatchWorkItem { [weak self] in self?.hit(key, true) }
-        tapReturn = release
-        DispatchQueue.main.asyncAfter(
-            deadline: .now() + .milliseconds(Int(PADO_KEY_HOLD_MS)), execute: release)
+    private func playPointer(_ event: PointerEvent, levels: PointerLevels) {
+        audio?.pointer(event, levels: levels)
+        guard visible, page == .instrument, tab == .mouse else { return }
+        if event.action == PadoScroll {
+            wheelTick += event.direction
+        } else {
+            pressedRight = event.action == PadoPress ? event.right : nil
+        }
     }
 
+    func previewPointer(scroll: Bool, brief: Bool = false) {
+        let levels = scroll ? prefs.inputs.scroll : prefs.inputs.click
+        startPreview(pointer: levels, scroll: scroll, brief: brief)
+    }
+
+    func tap() { startPreview(brief: true) }
+
     func select(_ sound: Preset) {
-        stopPreview()
         prefs.selection = sound.id
-        tap()
+        startPreview()
     }
 
     func stopPreview() {
-        tapReturn?.cancel()
+        if pressedRight != nil { pressedRight = nil }
         preview?.cancel()
         preview = nil
-        playing = false
     }
 
-    func demo() {
-        if playing {
-            stopPreview()
-            return
-        }
-        prefs.enabled = true
-        guard !waitingForBluetooth else { return }
-        playing = true
+    private func startPreview(pointer: PointerLevels? = nil, scroll: Bool = false, brief: Bool = false) {
+        stopPreview()
+        guard prefs.enabled, !waitingForBluetooth else { return }
         preview = Task { @MainActor [weak self] in
-            for index in 0..<UInt32(PADO_DEMO_STEPS) {
-                let step = pado_demo_step(index)!.pointee
-                guard !Task.isCancelled else { return }
-                self?.hit(UInt32(step.key), false)
-                try? await Task.sleep(for: .milliseconds(Int(PADO_KEY_HOLD_MS)))
-                guard !Task.isCancelled else { return }
-                self?.hit(UInt32(step.key), true)
-                try? await Task.sleep(for: .milliseconds(Int(step.gap_ms)))
+            var index: UInt32 = 0
+            while !Task.isCancelled {
+                guard let self else { return }
+                let step: PadoPreviewStep
+                if let pointer {
+                    step = pado_pointer_preview(index, scroll, UInt32(pointer.tone), brief)
+                    let event = PointerEvent(action: step.action, distance: step.distance)
+                    self.playPointer(event, levels: pointer)
+                } else {
+                    step = pado_key_preview(index, brief)
+                    self.hit(step.key, step.action == PadoRelease)
+                }
+                if step.delay_ms == 0 {
+                    self.preview = nil
+                    return
+                }
+                index += 1
+                try? await Task.sleep(for: .milliseconds(Int(step.delay_ms)))
             }
-            if !Task.isCancelled { self?.playing = false }
         }
     }
 }

@@ -16,8 +16,12 @@ func verifyBluetoothOutput() throws {
     studio.prefs.everywhere = false
     studio.show(true)
     precondition(studio.waitingForBluetooth && !studio.audioRunning)
-    studio.demo()
-    precondition(!studio.playing)
+    studio.prefs.inputs.click.enabled = true
+    studio.prefs.inputs.scroll.enabled = true
+    studio.previewPointer(scroll: true)
+    studio.previewPointer(scroll: false)
+    studio.select(.standard)
+    precondition(!studio.audioRunning && !studio.playing)
     let saved = try JSONDecoder().decode(
         Preferences.self, from: defaults.data(forKey: DefaultsKey.preferences)!)
     precondition(saved.bluetoothOnly == true && !saved.everywhere)
@@ -25,7 +29,22 @@ func verifyBluetoothOutput() throws {
     route = OutputDevice(id: device.id, transport: kAudioDeviceTransportTypeBluetooth, name: "Headphones")
     studio.update()
     precondition(!studio.waitingForBluetooth && studio.audioRunning)
-    studio.demo()
+    studio.select(.standard)
+    precondition(studio.playing)
+    let before = studio.prefs.inputs
+    studio.tab = .mouse
+    precondition(!studio.playing && studio.prefs.inputs == before)
+    studio.previewPointer(scroll: false)
+    precondition(studio.playing)
+    studio.previewPointer(scroll: true)
+    precondition(studio.playing)
+    studio.page = .settings
+    precondition(!studio.playing)
+    studio.show(false)
+    precondition(studio.page == .instrument && studio.tab == .mouse && studio.prefs.inputs == before)
+    studio.show(true)
+    studio.tab = .keyboard
+    studio.select(.standard)
     precondition(studio.playing)
     route = OutputDevice(id: device.id, transport: kAudioDeviceTransportTypeBuiltIn, name: "Mac speakers")
     studio.update()
