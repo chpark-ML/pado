@@ -4,6 +4,11 @@
 #include <stddef.h>
 
 #define PADO_BANK_COUNT 8
+#define PADO_MAX_VOLUME_PERCENT 400
+// Keep 0–100% on the first half of the slider. Store the gain, not the position.
+double pado_volume_at(double position);
+double pado_volume_position(double gain);
+
 typedef struct PadoMixer PadoMixer;
 PadoMixer *pado_create(void);
 bool pado_load(PadoMixer *m, unsigned bank, const uint8_t *bytes, size_t length);

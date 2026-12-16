@@ -10,7 +10,8 @@ final class Input {
     private var local: Any?
     var global: Bool { tap.map { CFMachPortIsValid($0) && CGEvent.tapIsEnabled(tap: $0) } ?? false }
     private static let masks: [UInt32: UInt64] = [
-        59:1, 56:2, 60:4, 55:8, 54:16, 58:32, 61:64, 62:8192, 57:65536
+        59:1, 56:2, 60:4, 55:8, 54:16, 58:32, 61:64, 62:8192,
+        57:CGEventFlags.maskAlphaShift.rawValue, 63:CGEventFlags.maskSecondaryFn.rawValue
     ]
 
     func listenLocally() {

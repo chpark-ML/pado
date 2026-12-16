@@ -5,6 +5,20 @@
 #include <string.h>
 
 enum { BANKS=PADO_BANK_COUNT, KEYS=128, QUEUE=128, VOICES=48 };
+static const double maxVolume = PADO_MAX_VOLUME_PERCENT / 100.0;
+
+double pado_volume_at(double position) {
+    if (position <= 0) return 0;
+    if (position >= 1) return maxVolume;
+    return position <= .5 ? 2*position : pow(maxVolume, 2*position-1);
+}
+
+double pado_volume_position(double gain) {
+    if (gain <= 0) return 0;
+    if (gain >= maxVolume) return 1;
+    return gain <= 1 ? gain*.5 : .5 + .5*log(gain)/log(maxVolume);
+}
+
 typedef struct { float *pcm; unsigned frames; float pan; } Sample;
 typedef struct { Sample *sample; float position, step, left, right; } Voice;
 
@@ -67,7 +81,8 @@ bool pado_load(PadoMixer *m, unsigned b, const uint8_t *data, size_t n) {
 }
 
 bool pado_note(PadoMixer *m, unsigned b, unsigned k, bool up, float rate, float gain, float width) {
-    if (b>=BANKS || !(rate>=.5f && rate<=2) || !(gain>0 && gain<=2) ||
+    // Playback varies each stroke by up to 10% before the output limiter.
+    if (b>=BANKS || !(rate>=.5f && rate<=2) || !(gain>0 && gain<=maxVolume*1.10f) ||
         !(width>=0 && width<=1)) return false;
     unsigned head=atomic_load_explicit(&m->head,memory_order_relaxed);
     unsigned next=(head+1)%QUEUE;

@@ -43,9 +43,9 @@ class Held {
     std::array<bool,128> down{};
 public:
     void clear() { down.fill(false); }
-    int transition(unsigned scan, bool e0, bool released, bool modifiers) {
+    int transition(unsigned scan, bool e0, bool released) {
         int key = position(scan,e0);
-        if (key < 0 || (!modifiers && key>=54 && key<=62)) return -1;
+        if (key < 0) return -1;
         if (down[key] != released) return -1; // auto-repeat or orphan break
         down[key] = !released;
         return key;

@@ -16,14 +16,24 @@ private struct Dial: View {
     let color: Color
     @Binding var value: Double
     var bipolar = false
+    var volume = false
     let ended: () -> Void
-    private var fraction: Double { bipolar ? (value+4)/8 : value }
+    private var fraction: Double {
+        if volume { return pado_volume_position(value) }
+        return bipolar ? (value+4)/8 : value
+    }
     private var number: String {
         bipolar ? String(format: "%+.1f", value) : "\(Int((value*100).rounded()))%"
     }
     private func change(_ position: Double) {
         let x = max(0,min(position,1))
-        value = bipolar ? ((x*8-4)*10).rounded()/10 : (x*100).rounded()/100
+        let level = volume ? pado_volume_at(x) : x
+        value = bipolar ? ((x*8-4)*10).rounded()/10 : (level*100).rounded()/100
+    }
+    private func adjustVolume(_ step: Int) {
+        let percent = Int((value*100).rounded()) + step
+        value = Double(max(0,min(Int(PADO_MAX_VOLUME_PERCENT),percent)))/100
+        ended()
     }
     var body: some View {
         HStack(spacing: 9) {
@@ -38,6 +48,9 @@ private struct Dial: View {
                     Capsule().fill(color)
                         .frame(width: bipolar ? abs(fill-width/2) : fill, height:4)
                         .offset(x:6+(bipolar ? min(fill,width/2) : 0))
+                    if volume {
+                        Capsule().fill(Color.quiet).frame(width:2,height:12).offset(x:5+width/2)
+                    }
                     Circle().fill(.white).frame(width:12,height:12)
                         .shadow(color:.black.opacity(0.35),radius:2,y:1).offset(x:fill)
                 }
@@ -53,6 +66,7 @@ private struct Dial: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(title).accessibilityValue(number)
         .accessibilityAdjustableAction { direction in
+            if volume { adjustVolume(direction == .increment ? 5 : -5); return }
             change(fraction+(direction == .increment ? 0.05 : -0.05))
             ended()
         }
@@ -67,7 +81,6 @@ struct Panel: View {
     private var status: String {
         if let problem = model.problem { return problem }
         if !model.prefs.enabled { return "타건음 일시 정지" }
-        if model.blocked { return "이 앱에서 자동 음소거 중" }
         if model.global { return "모든 앱에서 재생 중" }
         if model.settings && !model.prefs.everywhere { return "Pado 안에서만 재생 중" }
         return model.prefs.everywhere ? "입력 모니터링 허용하기" : "백그라운드에서 재생"
@@ -148,7 +161,8 @@ struct Panel: View {
             .overlay(RoundedRectangle(cornerRadius:17,style:.continuous).strokeBorder(.white.opacity(0.08)))
             presetGrid.padding(.top,12)
             VStack(spacing:10) {
-                Dial(symbol:"speaker.wave.2.fill", title:"음량",color:accent,value:$model.prefs.volume,ended:model.tap)
+                Dial(symbol:"speaker.wave.2.fill", title:"음량",color:accent,value:$model.prefs.volume,volume:true,ended:model.tap)
+                    .help("가운데 표시가 100%입니다. 오른쪽으로 밀면 최대 400%까지 커집니다.")
                 Dial(symbol:"waveform", title:"음높이",color:accent,value:$model.prefs.pitch,bipolar:true,ended:model.tap)
                 Dial(symbol:"arrow.up.to.line", title:"키 뗄 때",color:accent,value:$model.prefs.release,ended:model.tap)
                 Dial(symbol:"hifispeaker.2", title:"좌우 폭",color:accent,value:$model.prefs.width,ended:model.tap)
@@ -202,42 +216,25 @@ struct Panel: View {
                 }))
                 Text("입력 모니터링을 허용하면 다른 앱에서도 소리가 납니다. 키 위치만 사용하며 입력 내용을 저장하거나 전송하지 않습니다.")
                     .font(.system(size:12)).foregroundStyle(Color.quiet).fixedSize(horizontal:false,vertical:true)
-                if model.prefs.everywhere && !model.global && !model.blocked && model.prefs.enabled {
+                if model.prefs.everywhere && !model.global && model.prefs.enabled {
                     Button("권한 확인 및 연결",action:model.connect).foregroundStyle(accent)
                     Text("허용 후에도 연결되지 않으면 Pado를 다시 여세요.")
                         .font(.caption).foregroundStyle(Color.quiet)
                 }
             }.padding(15).background(.white.opacity(0.05),in:RoundedRectangle(cornerRadius:14))
-            option("타건음만 Mac 내장 출력으로 재생",Binding(
-                get:{model.prefs.builtIn == true},set:model.routeToBuiltIn))
-                .help("시스템 출력은 유지합니다. 내장 스피커로 타건음이 들릴 수 있습니다.")
-            option("Shift · ⌘ 등 보조 키 소리",$model.prefs.modifiers)
-            HStack {
-                Text("자동 음소거 앱")
-                Spacer()
-                Menu {
-                    Text("실행 중인 앱에서 선택")
-                    ForEach(model.appChoices.keys.sorted { (model.appChoices[$0] ?? "") < (model.appChoices[$1] ?? "") }, id: \.self) { id in
-                        Toggle(model.appChoices[id] ?? id, isOn: Binding(
-                            get: { model.prefs.mutedApps?[id] != nil },
-                            set: { model.muteApp(id,$0) }))
-                    }
-                } label: {
-                    Text(model.prefs.mutedApps?.isEmpty != false ? "선택" : "\(model.prefs.mutedApps?.count ?? 0)개")
-                }.frame(width:90).onAppear { model.loadAppChoices() }
-            }
             option("로그인할 때 열기",Binding(get:{model.login},set:model.setLogin))
             Divider()
             Button {
-                model.prefs.volume = 0.40
-                model.prefs.width = 0.46
-                model.prefs.pitch = 0
-                model.prefs.release = 0.48
-                model.tap()
+                let defaults = Controls()
+                model.prefs.volume = defaults.volume
+                model.prefs.width = defaults.width
+                model.prefs.pitch = defaults.pitch
+                model.prefs.release = defaults.release
+                model.select(defaults.sound)
             } label: { Label("소리 설정 초기화",systemImage:"arrow.counterclockwise") }
             Spacer(minLength:0)
             VStack(alignment:.leading, spacing:6) {
-                Text("Pado   1.2").font(.system(size:13,weight:.bold,design:.rounded))
+                Text("Pado   1.3").font(.system(size:13,weight:.bold,design:.rounded))
                 Button {
                     if let url = Bundle.main.url(forResource:"Credits",withExtension:"txt") {
                         NSWorkspace.shared.open(url)

@@ -48,6 +48,32 @@ static void load(PadoMixer *m,unsigned b) {
     printf("%s: %u clips checked\n",banks[b],total);
 }
 
+static void volumeTest(PadoMixer *m) {
+    assert(pado_volume_at(0)==0 && pado_volume_at(.5)==1);
+    assert(pado_volume_at(.75)==2 && pado_volume_at(1)==4);
+    for(int i=0;i<=PADO_MAX_VOLUME_PERCENT;i++) {
+        double gain=i*.01;
+        assert(fabs(pado_volume_at(pado_volume_position(gain))-gain)<1e-6);
+    }
+    for(unsigned b=0;b<PADO_BANK_COUNT;b++) {
+        assert(pado_note(m,b,0,false,1,1,0));
+        pado_render(m,l,r,16384);
+        float reference=energy(l,16384);
+        assert(pado_note(m,b,0,false,1,4,0));
+        pado_render(m,l,r,16384);
+        float boosted=energy(l,16384);
+        assert(boosted>reference*2);
+        printf("%s 100%% to 400%%: +%.1f dB\n",banks[b],10*log10(boosted/reference));
+        for(unsigned k=54;k<=63;k++) {
+            assert(pado_note(m,b,k,false,1,4.4f,1));
+            assert(pado_note(m,b,k,true,1,4.4f,1));
+        }
+        pado_render(m,l,r,16384);
+        assert(energy(l,16384)>0 && energy(r,16384)>0);
+        pado_reset(m);
+    }
+}
+
 static void demo(PadoMixer *m) {
     FILE *out=fopen(".build/demo.s16le","wb");
     assert(out);
@@ -82,6 +108,7 @@ int main(void) {
     for(int b=0;b<PADO_BANK_COUNT;b++) load(m,b);
     pado_render(m,l,r,16384);
     assert(energy(l,16384)==0 && energy(r,16384)==0);
+    volumeTest(m);
     assert(!pado_note(m,PADO_BANK_COUNT,0,false,1,1,1));
     assert(!pado_note(m,0,0,false,NAN,1,1));
     assert(!pado_note(m,0,0,false,1,0,1));

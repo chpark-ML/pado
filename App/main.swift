@@ -1,5 +1,4 @@
 import AppKit
-import CoreAudio
 import SwiftUI
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
@@ -42,9 +41,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     }
 
     private func drawStatus() {
-        let waiting = studio.prefs.enabled && studio.prefs.everywhere && !studio.global && !studio.blocked
+        let waiting = studio.prefs.enabled && studio.prefs.everywhere && !studio.global
         let name = waiting ? "exclamationmark.triangle" :
-            (studio.prefs.enabled && !studio.blocked ? "keyboard" : "speaker.slash")
+            (studio.prefs.enabled ? "keyboard" : "speaker.slash")
         if CommandLine.arguments.contains("--report-status") && lastStatus != name {
             lastStatus = name
             print("Pado active=\(studio.prefs.enabled) global=\(studio.global) waiting=\(waiting)")
@@ -85,22 +84,22 @@ if CommandLine.arguments.contains("--art") {
     exit(0)
 }
 if CommandLine.arguments.contains("--smoke") {
+    precondition(Controls().sound == .hush && Controls(selection: -1).sound == .hush)
+    let legacy = Data("""
+    {"selection":1,"volume":0.72,"pitch":0,"width":0.46,"release":0.48,
+     "enabled":true,"everywhere":false,"modifiers":false,"builtIn":true,"mutedApps":{"test":"Test"}}
+    """.utf8)
+    let saved = try JSONDecoder().decode(Controls.self, from: legacy)
+    precondition(saved.sound == .walnut && saved.volume == 0.72 && !saved.everywhere)
+    let keys = try JSONSerialization.jsonObject(with: JSONEncoder().encode(saved)) as! [String:Any]
+    precondition(keys["modifiers"] == nil && keys["builtIn"] == nil && keys["mutedApps"] == nil)
+    print("Hush default and legacy settings passed")
     let engine = try Audio(at: Bundle.main.resourceURL!)
     try engine.verifyOffline()
     try engine.start()
     guard engine.running else { exit(1) }
     print("All banks loaded, AVAudioEngine running")
     engine.stop()
-    if let internalID = Output.builtIn {
-        let system = AudioObjectID(kAudioObjectSystemObject)
-        let original = Output.read(system,kAudioHardwarePropertyDefaultOutputDevice)
-        let routed = try Audio(at: Bundle.main.resourceURL!,useBuiltIn:true)
-        try routed.start()
-        precondition(routed.outputID == internalID)
-        precondition(Output.read(system,kAudioHardwarePropertyDefaultOutputDevice) == original)
-        routed.stop()
-        print("Built-in route verified, system default unchanged")
-    }
     exit(0)
 }
 #endif

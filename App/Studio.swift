@@ -3,17 +3,14 @@ import Combine
 import ServiceManagement
 
 struct Controls: Codable {
-    var selection = Switch.walnut.rawValue
+    var selection = Switch.hush.rawValue
     var volume = 0.40
     var pitch = 0.0
     var width = 0.46
     var release = 0.48
-    var modifiers = true
     var enabled = true
     var everywhere = true
-    var builtIn: Bool?
-    var mutedApps: [String:String]?
-    var sound: Switch { Switch(rawValue: selection) ?? .walnut }
+    var sound: Switch { Switch(rawValue: selection) ?? .hush }
 }
 
 final class Studio: ObservableObject {
@@ -22,8 +19,7 @@ final class Studio: ObservableObject {
             if let data = try? JSONEncoder().encode(prefs) {
                 UserDefaults.standard.set(data, forKey: "controls.v1")
             }
-            if prefs.enabled != oldValue.enabled || prefs.everywhere != oldValue.everywhere ||
-                prefs.mutedApps != oldValue.mutedApps {
+            if prefs.enabled != oldValue.enabled || prefs.everywhere != oldValue.everywhere {
                 update()
             }
         }
@@ -34,10 +30,7 @@ final class Studio: ObservableObject {
     @Published var problem: String?
     @Published var settings = false
     @Published var login = SMAppService.mainApp.status == .enabled
-    @Published var blocked = false
-    @Published var appChoices: [String:String] = [:]
     private var retry: Timer?
-    private var workspaceObserver: NSObjectProtocol?
     private var audio: Audio?
     private let input = Input()
     private var visible = false
@@ -53,43 +46,16 @@ final class Studio: ObservableObject {
             prefs = saved
         } else { prefs = Controls() }
         do {
-            audio = try Audio(at: Bundle.main.resourceURL!,useBuiltIn:prefs.builtIn == true)
+            audio = try Audio(at: Bundle.main.resourceURL!)
             audio?.onChange = { [weak self] in self?.update() }
         } catch {
-            if prefs.builtIn == true {
-                prefs.builtIn = false
-                audio = try? Audio(at: Bundle.main.resourceURL!)
-                audio?.onChange = { [weak self] in self?.update() }
-            }
-            if audio == nil { problem = "음원을 불러올 수 없습니다." }
+            problem = "음원을 불러올 수 없습니다."
         }
         input.onKey = { [weak self] code, up in
             guard let self, self.prefs.enabled, self.global || self.visible else { return }
-            if !self.prefs.modifiers && (54...62).contains(code) { return }
             self.hit(code, up)
         }
         input.listenLocally()
-        workspaceObserver = NSWorkspace.shared.notificationCenter.addObserver(
-            forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
-        ) { [weak self] _ in
-            guard let self, self.prefs.everywhere, self.prefs.mutedApps?.isEmpty == false else { return }
-            self.update()
-        }
-    }
-
-    func loadAppChoices() {
-        var apps = prefs.mutedApps ?? [:]
-        for app in NSWorkspace.shared.runningApplications where app.activationPolicy == .regular {
-            if let id = app.bundleIdentifier, id != Bundle.main.bundleIdentifier,
-               let name = app.localizedName { apps[id] = name }
-        }
-        appChoices = apps
-    }
-
-    func muteApp(_ id: String, _ muted: Bool) {
-        var apps = prefs.mutedApps ?? [:]
-        apps[id] = muted ? appChoices[id] : nil
-        prefs.mutedApps = apps
     }
 
     func show(_ value: Bool) {
@@ -104,9 +70,7 @@ final class Studio: ObservableObject {
     func update() {
         if !prefs.enabled { stopPreview() }
         input.auditioning = visible && prefs.enabled
-        let active = NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? ""
-        blocked = prefs.everywhere && prefs.mutedApps?[active] != nil
-        let permitted = prefs.everywhere && !blocked && CGPreflightListenEventAccess()
+        let permitted = prefs.everywhere && CGPreflightListenEventAccess()
         let shouldRun = prefs.enabled && (visible || permitted)
         if shouldRun {
             do {
@@ -120,7 +84,7 @@ final class Studio: ObservableObject {
         global = input.global
         // macOS can grant permission while the popover is closed. Retry until
         // the event tap and audio route are both ready, without prompting again.
-        if prefs.enabled && prefs.everywhere && !blocked && !global {
+        if prefs.enabled && prefs.everywhere && !global {
             if retry == nil {
                 retry = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in
                     self?.update()
@@ -143,26 +107,6 @@ final class Studio: ObservableObject {
         update()
         if !global, let url = URL(string:"x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent") {
             NSWorkspace.shared.open(url)
-        }
-    }
-
-    func routeToBuiltIn(_ enabled: Bool) {
-        stopPreview()
-        let previous = audio
-        previous?.stop()
-        do {
-            // Recreate the graph on return to System Default so it tracks
-            // future device changes. Never change the system-wide route.
-            let next = try Audio(at: Bundle.main.resourceURL!,useBuiltIn:enabled)
-            if prefs.enabled { try next.start() }
-            next.onChange = { [weak self] in self?.update() }
-            previous?.onChange = nil
-            audio = next
-            prefs.builtIn = enabled
-            update()
-        } catch {
-            update()
-            problem = "출력을 변경하지 못했습니다."
         }
     }
 

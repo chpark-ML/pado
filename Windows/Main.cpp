@@ -30,11 +30,10 @@ int readSetting(const wchar_t *name,int fallback,int maximum) {
     return static_cast<int>(value);
 }
 void loadSettings() {
-    panel.bank=readSetting(L"Bank",1,PADO_BANK_COUNT-1);
+    panel.bank=readSetting(L"Bank",panel.bank,PADO_BANK_COUNT-1);
     panel.enabled=readSetting(L"Enabled",1,1);
     panel.background=readSetting(L"Background",1,1);
-    panel.modifiers=readSetting(L"Modifiers",1,1);
-    for(int i=0;i<4;i++) panel.levels[i]=readSetting(levelNames[i],panel.levels[i],100);
+    for(int i=0;i<4;i++) panel.levels[i]=readSetting(levelNames[i],panel.levels[i],i==0?PADO_MAX_VOLUME_PERCENT:100);
 }
 void saveSettings() {
     HKEY key;
@@ -43,7 +42,7 @@ void saveSettings() {
         RegSetValueExW(key,name,0,REG_DWORD,reinterpret_cast<const BYTE*>(&v),sizeof(v));
     };
     put(L"Bank",panel.bank); put(L"Enabled",panel.enabled);
-    put(L"Background",panel.background); put(L"Modifiers",panel.modifiers);
+    put(L"Background",panel.background);
     for(int i=0;i<4;i++) put(levelNames[i],panel.levels[i]);
     RegCloseKey(key);
 }
@@ -104,7 +103,7 @@ void keyboard(HWND hwnd, HRAWINPUT handle) {
     const auto &k=raw.data.keyboard;
     if(k.VKey==255 || (k.Flags&RI_KEY_E1)) return;
     bool up=(k.Flags&RI_KEY_BREAK)!=0;
-    int key=held.transition(k.MakeCode,(k.Flags&RI_KEY_E0)!=0,up,panel.modifiers);
+    int key=held.transition(k.MakeCode,(k.Flags&RI_KEY_E0)!=0,up);
     if(key>=0) play(hwnd,key,up);
 }
 void pattern(HWND hwnd) {
@@ -157,11 +156,10 @@ void menu(HWND hwnd) {
     AppendMenuW(popup,MF_STRING,1,L"Pado 열기");
     check(2,L"타건음 켜기",panel.enabled);
     check(3,L"백그라운드에서 재생",panel.background);
-    check(4,L"보조 키 소리",panel.modifiers);
-    AppendMenuW(popup,MF_STRING,5,L"소리 설정 초기화");
+    AppendMenuW(popup,MF_STRING,4,L"소리 설정 초기화");
     AppendMenuW(popup,MF_SEPARATOR,0,nullptr);
-    AppendMenuW(popup,MF_STRING,6,L"정보 및 음원 출처");
-    AppendMenuW(popup,MF_STRING,7,L"Pado 종료");
+    AppendMenuW(popup,MF_STRING,5,L"정보 및 음원 출처");
+    AppendMenuW(popup,MF_STRING,6,L"Pado 종료");
     POINT pt;
     GetCursorPos(&pt);
     SetForegroundWindow(hwnd);
@@ -172,26 +170,28 @@ void menu(HWND hwnd) {
     case 1: show(hwnd); return;
     case 2: toggle(hwnd); return;
     case 3: panel.background=!panel.background; break;
-    case 4: panel.modifiers=!panel.modifiers; break;
-    case 5: {
+    case 4: {
         Panel defaults;
+        panel.bank=defaults.bank;
         std::copy_n(defaults.levels,4,panel.levels);
         break;
     }
-    case 6:
+    case 5:
         MessageBoxW(hwnd,L"백그라운드 재생 시 다른 앱에서도 키 위치에 따라 소리를 냅니다. "
             L"입력 내용을 저장하거나 전송하지 않습니다.\n\n"
             L"Keyboard sounds from Mechvibes (https://mechvibes.com)\n"
             L"© Hai Nguyen, CC BY 4.0\nhttps://creativecommons.org/licenses/by/4.0/\n"
             L"원본 녹음을 편집하고 음량, 길이, 음색을 조절했습니다.",L"Pado",MB_OK);
         return;
-    case 7: DestroyWindow(hwnd); return;
+    case 6: DestroyWindow(hwnd); return;
     default: return;
     }
     sync(hwnd); saveSettings();
 }
 void slide(HWND hwnd,int x) {
-    panel.levels[drag]=std::clamp((x-trackLeft)*100/(trackRight-trackLeft),0,100);
+    double fraction=std::clamp(double(x-trackLeft)/(trackRight-trackLeft),0.,1.);
+    double level=drag==0?pado_volume_at(fraction):fraction;
+    panel.levels[drag]=int(std::round(level*100));
     paint(hwnd);
 }
 void click(HWND hwnd,int x,int y) {
@@ -219,7 +219,7 @@ void keyCommand(HWND hwnd,WPARAM key) {
     else if(key==VK_RETURN && panel.focus==4) toggleDemo(hwnd);
     else if(panel.focus>=0 && panel.focus<4 && (key==VK_LEFT || key==VK_RIGHT)) {
         auto &level=panel.levels[panel.focus];
-        level=std::clamp(level+(key==VK_LEFT?-1:1),0,100);
+        level=std::clamp(level+(key==VK_LEFT?-1:1),0,panel.focus==0?PADO_MAX_VOLUME_PERCENT:100);
         saveSettings(); paint(hwnd);
     } else if(key==VK_F10) menu(hwnd);
 }

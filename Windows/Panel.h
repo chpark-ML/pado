@@ -4,14 +4,15 @@
 #include <cmath>
 #include <algorithm>
 #include <cwchar>
+#include "../Core/Mixer.h"
 
 constexpr int Width=384, Height=662;
 constexpr int trackLeft=125,trackRight=305,firstRow=454,rowHeight=37;
 constexpr wchar_t windowName[]=L"Pado";
 constexpr int displayOrder[]={1,4,5,6,0,2,7,3};
 struct Panel {
-    bool enabled=true, background=true, modifiers=true;
-    int bank=1;
+    bool enabled=true, background=true;
+    int bank=6; // Hush
     int levels[4]={40,50,48,46};
     bool pressed=false, demo=false, audioReady=false, listening=false;
     int focus=-1;
@@ -132,11 +133,13 @@ inline void draw(Graphics &g, const Panel &p) {
     for (int i=0;i<4;i++) {
         int y=firstRow+i*rowHeight;
         text(g,labels[i],20,y-15,94,30,13,white,true);
-        int pos=trackLeft+(trackRight-trackLeft)*p.levels[i]/100;
+        double position=i==0?pado_volume_position(p.levels[i]*.01):p.levels[i]*.01;
+        int pos=trackLeft+int(std::round((trackRight-trackLeft)*position));
         int anchor=i==1?(trackLeft+trackRight)/2:trackLeft;
         SolidBrush dim(rgb(0x40424d));
         g.FillRectangle(&dim,trackLeft,y-2,trackRight-trackLeft,4);
         g.FillRectangle(&tint,std::min(pos,anchor),y-2,std::abs(pos-anchor),4);
+        if(i==0) g.FillRectangle(&whiteBrush,(trackLeft+trackRight)/2-1,y-6,2,12);
         g.FillEllipse(&whiteBrush,pos-7,y-7,14,14);
         wchar_t value[24];
         if (i==1) swprintf(value,24,L"%+.1f",(p.levels[i]-50)*.08);
