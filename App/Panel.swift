@@ -175,7 +175,7 @@ struct Panel: View {
             ZStack(alignment: .bottomLeading) {
                 SoundField(sound: sound)
                 VStack {
-                    Keycap(sound: sound, size: 76, pressed: model.pulse && !reduceMotion)
+                    Keycap(sound: sound, size: 59, pressed: model.pulse && !reduceMotion)
                         .rotationEffect(.degrees(-10))
                         .animation(.easeOut(duration: 0.07), value: model.pulse)
                         .padding(.top, 8)
@@ -190,19 +190,9 @@ struct Panel: View {
                         .foregroundStyle(.white.opacity(0.7))
                     }
                     Spacer()
-                    Button {
-                        model.demo()
-                    } label: {
-                        Image(systemName: model.playing ? "stop.fill" : "play.fill")
-                            .font(.system(size: 15, weight: .bold)).offset(x: model.playing ? 0 : 1)
-                            .foregroundStyle(Color.ink).frame(width: 40, height: 40)
-                            .background(accent, in: Circle())
-                    }
-                    .disabled(model.waitingForBluetooth)
-                    .help("타건음 미리 듣기").accessibilityLabel(model.playing ? "정지" : "미리 듣기")
                 }.padding(.horizontal, 17).padding(.bottom, 11)
             }
-            .frame(height: 140)
+            .frame(height: 120)
             .overlay(alignment: .topTrailing) {
                 Toggle("타건음", isOn: $model.prefs.inputs.keyboard)
                     .font(.system(size: 12, weight: .medium))
@@ -212,7 +202,7 @@ struct Panel: View {
             .overlay(
                 RoundedRectangle(cornerRadius: 17, style: .continuous).strokeBorder(.white.opacity(0.08)))
             presetGrid.padding(.top, 10)
-            VStack(spacing: 10) {
+            VStack(spacing: 8) {
                 Dial(
                     symbol: "speaker.wave.2.fill", title: "음량", color: accent, value: $model.prefs.volume,
                     volume: true, ended: model.tap
@@ -227,12 +217,12 @@ struct Panel: View {
                 Dial(
                     symbol: "hifispeaker.2", title: "좌우 폭", color: accent, value: $model.prefs.width,
                     ended: model.tap)
-            }.padding(.top, 16)
+            }.padding(.top, 12)
         }
     }
 
     private var presetGrid: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: 6) {
             ForEach(Array(stride(from: 0, to: Preset.displayOrder.count, by: 4)), id: \.self) { start in
                 HStack(spacing: 8) {
                     ForEach(Preset.displayOrder[start..<min(start + 4, Preset.displayOrder.count)]) {
@@ -248,13 +238,13 @@ struct Panel: View {
         return Button {
             model.select(item)
         } label: {
-            VStack(spacing: 3) {
-                Keycap(sound: item, size: 25, mini: true)
+            VStack(spacing: 1) {
+                Keycap(sound: item, size: 21, mini: true)
                 Text(item.name).font(.system(size: 12, weight: .semibold, design: .rounded))
                 Text(item.character).font(.system(size: 10, weight: .medium))
                     .foregroundStyle(chosen ? accent : .quiet)
             }
-            .frame(maxWidth: .infinity).frame(height: 72)
+            .frame(maxWidth: .infinity).frame(height: 56)
             .background(
                 chosen ? accent.opacity(0.09) : Color.white.opacity(0.04),
                 in: RoundedRectangle(cornerRadius: 12)
@@ -265,7 +255,7 @@ struct Panel: View {
         }.help(item.source + " · " + item.kind + " · " + item.character).accessibilityLabel(
             item.name + " " + item.character
         )
-        .accessibilityAddTraits(chosen ? .isSelected : [])
+        .accessibilityHint("선택하고 3초간 미리 듣기").accessibilityAddTraits(chosen ? .isSelected : [])
     }
 
     private func option(_ title: String, _ state: Binding<Bool>) -> some View {
@@ -280,17 +270,11 @@ struct Panel: View {
         let title = scroll ? "스크롤" : "클릭"
         let tone = levels.wrappedValue.tone
         let color = Color(rgb: pado_pointer_preset(UInt32(tone), scroll)!.pointee.accent)
-        let preview = { model.previewPointer(scroll: scroll) }
+        let preview = { model.previewPointer(scroll: scroll, brief: true) }
         return VStack(spacing: 9) {
             HStack(spacing: 9) {
                 Label(title, systemImage: scroll ? "arrow.up.arrow.down" : "cursorarrow.click")
                     .font(.system(size: 15, weight: .semibold))
-                Button(action: preview) {
-                    Image(systemName: "play.fill").font(.system(size: 10))
-                        .frame(width: 24, height: 24).foregroundStyle(Color.ink).background(
-                            color, in: Circle())
-                }.help(title + " 미리 듣기").accessibilityLabel(title + " 미리 듣기")
-                    .disabled(!model.prefs.enabled || model.waitingForBluetooth)
                 Spacer()
                 Toggle(title + " 소리", isOn: levels.enabled).labelsHidden().toggleStyle(.switch)
                     .controlSize(.small)
@@ -303,7 +287,7 @@ struct Panel: View {
                     let selected = index == tone
                     Button {
                         levels.wrappedValue.tone = index
-                        preview()
+                        model.previewPointer(scroll: scroll)
                     } label: {
                         VStack(spacing: 4) {
                             Image(
@@ -326,7 +310,7 @@ struct Panel: View {
                                 RoundedRectangle(cornerRadius: 12)
                                     .strokeBorder(
                                         selected ? highlight.opacity(0.8) : Color.white.opacity(0.04)))
-                    }.accessibilityLabel(title + " " + name)
+                    }.accessibilityLabel(title + " " + name).accessibilityHint("선택하고 3초간 미리 듣기")
                         .accessibilityAddTraits(selected ? .isSelected : [])
                 }
             }
@@ -378,7 +362,7 @@ struct Panel: View {
             Divider()
             Button {
                 model.prefs.resetLevels()
-                model.select(.standard)
+                model.prefs.selection = Preset.standard.id
             } label: {
                 Label("소리 설정 초기화", systemImage: "arrow.counterclockwise")
             }

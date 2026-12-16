@@ -19,6 +19,7 @@ import SwiftUI
             OutputDevice(id: 0, transport: kAudioDeviceTransportTypeBluetooth, name: "AirPods Pro")
         })
     model.keyboardGlobal = true
+    model.pointerGlobal = true
     let view = NSHostingView(rootView: Panel(model: model))
     view.appearance = NSAppearance(named: .darkAqua)
     let rect = NSRect(x: 0, y: 0, width: 368, height: 628)

@@ -6,6 +6,13 @@ func verifyPointerInput() throws {
     let swipe = PointerEvent.scroll(phase: .changed, momentum: [], dx: -18, dy: 0)!
     let wheel = PointerEvent.scroll(phase: [], momentum: [], dx: 0, dy: 1)!
     precondition(swipe.distance == 18 && wheel.distance == 1)
+    precondition(prefs.inputs.route(click)?.volume == 0.58 && prefs.inputs.route(swipe)?.volume == 0.40)
+    precondition(prefs.inputs.click.tone == Int(PADO_SOFT) && prefs.inputs.scroll.tone == Int(PADO_SOFT))
+    prefs.inputs.click.enabled = false
+    prefs.inputs.scroll.enabled = false
+    prefs.inputs.scroll.tone = Int(PADO_WHEEL)
+    let disabled = try JSONDecoder().decode(Preferences.self, from: JSONEncoder().encode(prefs))
+    precondition(disabled.inputs == prefs.inputs)
     precondition(prefs.inputs.route(click) == nil && prefs.inputs.route(swipe) == nil)
     precondition(PointerEvent.scroll(phase: [], momentum: .changed, dx: 3, dy: 8) == nil)
     precondition(PointerEvent.scroll(phase: .ended, momentum: [], dx: 3, dy: 8) == nil)
@@ -39,14 +46,16 @@ func verifyPointerInput() throws {
     let migrated = try JSONDecoder().decode(InputSounds.self, from: legacy)
     precondition(!migrated.keyboard && migrated.click.enabled && migrated.scroll.enabled)
     precondition(migrated.click.volume == 0.93 && migrated.scroll.volume == 0.63)
-    precondition(migrated.click.tone == Int(PADO_CLICK) && migrated.scroll.tone == Int(PADO_WHEEL))
+    precondition(migrated.click.tone == Int(PADO_SOFT) && migrated.scroll.tone == Int(PADO_SOFT))
     prefs.inputs.scroll.tone = Int(PADO_POP_GLIDE)
     prefs.inputs.scroll.pitch = -2
     precondition(prefs.inputs.route(swipe) == prefs.inputs.route(wheel))
-    precondition(prefs.inputs.route(click)?.tone == Int(PADO_CLICK))
+    precondition(prefs.inputs.route(click)?.tone == Int(PADO_SOFT))
     let saved = try JSONDecoder().decode(Preferences.self, from: JSONEncoder().encode(prefs))
     precondition(saved.inputs == prefs.inputs)
+    prefs.volume = 0.72
     prefs.resetLevels()
+    precondition(prefs.volume == 2.51)
     precondition(prefs.inputs == InputSounds())
     print("Pointer routing, local events, momentum suppression and settings passed")
 }

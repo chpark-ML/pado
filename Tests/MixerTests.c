@@ -69,7 +69,27 @@ static void presets(void) {
     }
     // The demo plays one phrase per preset in two-second slots.
     assert(!pado_demo_step(PADO_DEMO_STEPS) && ms < 2000);
-    puts("Preset table checked");
+    for (int input = 0; input < 3; ++input) {
+        for (unsigned tone = 0; tone < PADO_TONE_COUNT; ++tone) {
+            for (int brief = 0; brief < 2; ++brief) {
+                unsigned duration = 0;
+                for (unsigned i = 0;; ++i) {
+                    assert(i < 100);
+                    PadoPreviewStep s = input ? pado_pointer_preview(i, input == 2, tone, brief)
+                                              : pado_key_preview(i, brief);
+                    if (input == 2)
+                        assert(s.action == PadoScroll && s.distance > 0);
+                    else
+                        assert(s.action == (i % 2 ? PadoRelease : PadoPress));
+                    if (!s.delay_ms) break;
+                    duration += s.delay_ms;
+                }
+                assert(brief ? (duration > 0 && duration < 400)
+                             : (duration >= 2800 && duration <= 3100));
+            }
+        }
+    }
+    puts("Preset table and preview durations checked");
 }
 
 static void strike(PadoMixer *m) {
@@ -159,7 +179,7 @@ static void demo(PadoMixer *m) {
     assert(out);
     const uint32_t data_bytes = PADO_BANK_COUNT * 2000 * 48 * 4;
     wav_header(out, data_bytes);
-    // Louder than the app default so the comparison is easy to hear.
+    // Use a fixed comparison gain independent of the default preset.
     PadoLevels levels = pado_default_levels();
     levels.volume = .55;
     for (unsigned j = 0; j < PADO_BANK_COUNT; j++) {

@@ -1,16 +1,16 @@
 import AppKit
 
 struct PointerLevels: Codable, Equatable {
-    var tone: Int
-    var enabled = false
-    var volume = 0.4
+    var tone = Int(PADO_DEFAULT_POINTER_TONE)
+    var enabled = true
+    var volume = Double(PADO_DEFAULT_SCROLL_PERCENT) / 100
     var pitch = 0.0
 }
 
 struct InputSounds: Codable, Equatable {
     var keyboard = true
-    var click = PointerLevels(tone: Int(PADO_CLICK))
-    var scroll = PointerLevels(tone: Int(PADO_WHEEL))
+    var click = PointerLevels(volume: Double(PADO_DEFAULT_CLICK_PERCENT) / 100)
+    var scroll = PointerLevels()
 
     init() {}
 
@@ -23,8 +23,12 @@ struct InputSounds: Codable, Equatable {
         if values.contains(.click) {
             click = try values.decode(PointerLevels.self, forKey: .click)
             scroll = try values.decode(PointerLevels.self, forKey: .scroll)
-            if !(0..<Int(PADO_TONE_COUNT)).contains(click.tone) { click.tone = Int(PADO_CLICK) }
-            if !(0..<Int(PADO_TONE_COUNT)).contains(scroll.tone) { scroll.tone = Int(PADO_WHEEL) }
+            if !(0..<Int(PADO_TONE_COUNT)).contains(click.tone) {
+                click.tone = Int(PADO_DEFAULT_POINTER_TONE)
+            }
+            if !(0..<Int(PADO_TONE_COUNT)).contains(scroll.tone) {
+                scroll.tone = Int(PADO_DEFAULT_POINTER_TONE)
+            }
             return
         }
         struct Legacy: Decodable {

@@ -21,20 +21,24 @@ inline void load(Panel &panel) {
     auto &inputs = panel.inputs;
     inputs.keyboard = read(L"KeyboardEnabled", 1, 1);
     // Migrate the per-device preview settings once per action.
-    int device = read(L"PointerDevice", 0, 2);
-    bool mouseClick = device != 1 && read(L"MouseClick", 0, 1);
-    bool mouseScroll = device != 1 && read(L"MouseScroll", 0, 1);
-    bool padClick = device != 2 && read(L"PadClick", 0, 1);
-    bool padScroll = device != 2 && read(L"PadScroll", 0, 1);
-    int mouseVolume = read(L"MouseVolume", 40, 100), padVolume = read(L"PadVolume", 40, 100);
-    inputs.click.enabled = read(L"ClickEnabled", mouseClick || padClick, 1);
-    inputs.scroll.enabled = read(L"ScrollEnabled", mouseScroll || padScroll, 1);
-    inputs.click.volume = read(
-        L"ClickVolume", !mouseClick && (padClick || device == 1) ? padVolume : mouseVolume, 100);
-    inputs.scroll.volume = read(
-        L"ScrollVolume", !mouseScroll && (padScroll || device == 1) ? padVolume : mouseVolume, 100);
-    inputs.click.tone = read(L"ClickTone", PADO_CLICK, PADO_TONE_COUNT - 1);
-    inputs.scroll.tone = read(L"ScrollTone", PADO_WHEEL, PADO_TONE_COUNT - 1);
+    int device = read(L"PointerDevice", -1, 2);
+    if (device >= 0) {
+        bool mouseClick = device != 1 && read(L"MouseClick", 0, 1);
+        bool mouseScroll = device != 1 && read(L"MouseScroll", 0, 1);
+        bool padClick = device != 2 && read(L"PadClick", 0, 1);
+        bool padScroll = device != 2 && read(L"PadScroll", 0, 1);
+        int mouseVolume = read(L"MouseVolume", 40, 100), padVolume = read(L"PadVolume", 40, 100);
+        inputs.click.enabled = mouseClick || padClick;
+        inputs.scroll.enabled = mouseScroll || padScroll;
+        inputs.click.volume = !mouseClick && (padClick || device == 1) ? padVolume : mouseVolume;
+        inputs.scroll.volume = !mouseScroll && (padScroll || device == 1) ? padVolume : mouseVolume;
+    }
+    inputs.click.enabled = read(L"ClickEnabled", inputs.click.enabled, 1);
+    inputs.scroll.enabled = read(L"ScrollEnabled", inputs.scroll.enabled, 1);
+    inputs.click.volume = read(L"ClickVolume", inputs.click.volume, 100);
+    inputs.scroll.volume = read(L"ScrollVolume", inputs.scroll.volume, 100);
+    inputs.click.tone = read(L"ClickTone", inputs.click.tone, PADO_TONE_COUNT - 1);
+    inputs.scroll.tone = read(L"ScrollTone", inputs.scroll.tone, PADO_TONE_COUNT - 1);
     inputs.click.pitch = read(L"ClickPitch", 50, 100);
     inputs.scroll.pitch = read(L"ScrollPitch", 50, 100);
     panel.bank = read(L"Bank", PADO_DEFAULT_PRESET, PADO_BANK_COUNT - 1);

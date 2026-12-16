@@ -48,18 +48,26 @@ static void clickRegions() {
         }
     }
     assert(hitTest(330, 125, false).target == Target::Keyboard);
-    assert(hitTest(327, 210, false).target == Target::Demo);
+    assert(hitTest(327, 210, false).target == Target::None);
     for (int i = 0; i < 2; i++) {
         int top = pointerTop + cardStep * i;
-        assert(hitTest(100, top + 16, true).target == Target::PointerDemo);
+        assert(hitTest(100, top + 16, true).target == Target::None);
         assert(hitTest(345, top + 16, true).target == Target::PointerSwitch);
         for (int j = 0; j < 4; j++) {
             int x = left + j * tileStepX + tileWidth / 2;
             auto tone = hitTest(x, top + tonesTop + tileHeight / 2, true);
             assert(tone.target == Target::Tone && tone.index == i * 4 + j);
-            auto key = hitTest(x, gridTop + i * tileStepY + tileHeight / 2, false);
-            assert(key.target == Target::Preset && key.index == i * 4 + j);
         }
+    }
+    static_assert(gridBottom < firstRow - 16);
+    for (int i = 0; i < PADO_BANK_COUNT; ++i) {
+        const int x = left + (i % columns) * tileStepX;
+        const int y = gridTop + (i / columns) * tileStepY;
+        for (int dy : {0, keyHeight - 1}) {
+            auto key = hitTest(x + tileWidth / 2, y + dy, false);
+            assert(key.target == Target::Preset && key.index == i);
+        }
+        assert(hitTest(x, y + keyHeight, false).target == Target::None);
     }
     puts("Both tabs, controls and tone cards passed");
 }

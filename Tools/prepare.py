@@ -4,6 +4,7 @@ import struct
 import subprocess
 from pathlib import Path
 import numpy as np
+import soft_banks
 
 ROOT = Path(__file__).resolve().parents[1]
 CACHE = ROOT / '.build'
@@ -126,3 +127,5 @@ for title,(pack,cutoff) in PACKS.items():
                 bank += struct.pack('<BBhI',code,up,round(position*100),len(pcm)//2) + pcm
     (ROOT/'Resources'/f'{title}.bank').write_bytes(bank)
     print(title, len(bank))
+
+soft_banks.build()

@@ -16,3 +16,10 @@ Velvet  ·  cherrymx-red-abs (softened highs)
 Bubble  ·  cherrymx-black-abs (shorter decay)
 Hush    ·  cherrymx-red-abs (filtered, damped quiet variation)
 Coral   ·  cherrymx-brown-abs (shorter decay)
+
+These variations layer the recordings above with short synthesized
+resonances, low-pass filtering, envelopes and gain adjustments.
+Marble  ·  Walnut + Pebble
+Silk    ·  Velvet + Pebble
+Cedar   ·  Walnut + Velvet
+Onyx    ·  Pebble + Walnut

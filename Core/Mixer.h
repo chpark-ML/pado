@@ -7,7 +7,7 @@
 extern "C" {
 #endif
 
-#define PADO_BANK_COUNT 8
+#define PADO_BANK_COUNT 12
 #define PADO_MAX_VOLUME_PERCENT 400
 // Keep 0–100% on the first half of the slider. Store the gain, not the position.
 double pado_volume_at(double position);

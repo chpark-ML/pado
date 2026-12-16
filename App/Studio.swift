@@ -11,16 +11,17 @@ final class Studio: ObservableObject {
                 || prefs.inputs.keyboard != oldValue.inputs.keyboard
                 || prefs.inputs.pointerMask != oldValue.inputs.pointerMask
             {
+                stopPreview()
                 update()
             }
         }
     }
     @Published var keyboardGlobal = false
-    @Published private(set) var pointerGlobal = false
+    @Published var pointerGlobal = false
     var global: Bool { keyboardGlobal || pointerGlobal }
     @Published private(set) var waitingForBluetooth = false
     @Published private(set) var output: OutputDevice?
-    @Published var playing = false
+    var playing: Bool { preview != nil }
     @Published var pulse = false
     @Published var problem: String?
     enum Tab { case keyboard, mouse }
@@ -45,8 +46,6 @@ final class Studio: ObservableObject {
     private let input = Input()
     private var visible = false
     private var preview: Task<Void, Never>?
-    private var pointerPreview: Task<Void, Never>?
-    private var tapReturn: DispatchWorkItem?
     private var bounce: DispatchWorkItem?
     var onStatus: (() -> Void)?
     var sound: Preset { prefs.sound }
@@ -232,71 +231,46 @@ final class Studio: ObservableObject {
         }
     }
 
-    func previewPointer(scroll: Bool) {
-        guard prefs.enabled, !waitingForBluetooth else { return }
-        pointerPreview?.cancel()
+    func previewPointer(scroll: Bool, brief: Bool = false) {
         let levels = scroll ? prefs.inputs.scroll : prefs.inputs.click
-        let glide = levels.tone == PADO_POP_GLIDE
-        pointerPreview = Task { @MainActor [weak self] in
-            let steps = scroll ? (glide ? 12 : 4) : 2
-            let interval = scroll && glide ? 32 : 90
-            for step in 0..<steps {
-                guard let self, !Task.isCancelled, self.prefs.enabled, !self.waitingForBluetooth else {
-                    return
-                }
-                let action = scroll ? PadoScroll : (step == 0 ? PadoPress : PadoRelease)
-                let distance = 5 + 22 * sin(Float.pi * Float(step) / Float(steps))
-                let event = PointerEvent(action: action, distance: distance)
-                self.audio?.pointer(event, levels: levels)
-                try? await Task.sleep(for: .milliseconds(interval))
-            }
-        }
+        startPreview(pointer: levels, scroll: scroll, brief: brief)
     }
 
-    func tap() {
-        guard prefs.enabled, !waitingForBluetooth else { return }
-        let key = UInt32(PADO_PREVIEW_KEY)
-        hit(key, false)
-        tapReturn?.cancel()
-        let release = DispatchWorkItem { [weak self] in self?.hit(key, true) }
-        tapReturn = release
-        DispatchQueue.main.asyncAfter(
-            deadline: .now() + .milliseconds(Int(PADO_KEY_HOLD_MS)), execute: release)
-    }
+    func tap() { startPreview(brief: true) }
 
     func select(_ sound: Preset) {
-        stopPreview()
         prefs.selection = sound.id
-        tap()
+        startPreview()
     }
 
     func stopPreview() {
-        pointerPreview?.cancel()
-        tapReturn?.cancel()
         preview?.cancel()
         preview = nil
-        playing = false
     }
 
-    func demo() {
-        if playing {
-            stopPreview()
-            return
-        }
-        prefs.enabled = true
-        guard !waitingForBluetooth else { return }
-        playing = true
+    private func startPreview(pointer: PointerLevels? = nil, scroll: Bool = false, brief: Bool = false) {
+        stopPreview()
+        guard prefs.enabled, !waitingForBluetooth else { return }
         preview = Task { @MainActor [weak self] in
-            for index in 0..<UInt32(PADO_DEMO_STEPS) {
-                let step = pado_demo_step(index)!.pointee
-                guard !Task.isCancelled else { return }
-                self?.hit(UInt32(step.key), false)
-                try? await Task.sleep(for: .milliseconds(Int(PADO_KEY_HOLD_MS)))
-                guard !Task.isCancelled else { return }
-                self?.hit(UInt32(step.key), true)
-                try? await Task.sleep(for: .milliseconds(Int(step.gap_ms)))
+            var index: UInt32 = 0
+            while !Task.isCancelled {
+                guard let self else { return }
+                let step: PadoPreviewStep
+                if let pointer {
+                    step = pado_pointer_preview(index, scroll, UInt32(pointer.tone), brief)
+                    let event = PointerEvent(action: step.action, distance: step.distance)
+                    self.audio?.pointer(event, levels: pointer)
+                } else {
+                    step = pado_key_preview(index, brief)
+                    self.hit(step.key, step.action == PadoRelease)
+                }
+                if step.delay_ms == 0 {
+                    self.preview = nil
+                    return
+                }
+                index += 1
+                try? await Task.sleep(for: .milliseconds(Int(step.delay_ms)))
             }
-            if !Task.isCancelled { self?.playing = false }
         }
     }
 }

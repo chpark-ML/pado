@@ -20,5 +20,5 @@ for root in sys.argv[1:] or ["Resources"]:
                 ms.append(np.argmax(signal >= .40*signal.max())/48)
         all_ms.extend(ms)
         print(file.stem,'median, p95 (ms)',np.percentile(ms,[50,95]).round(2))
-    assert len(all_ms)==800
+    assert len(all_ms)==1200
     print(root,'all downstrokes median, p95 (ms)',np.percentile(all_ms,[50,95]).round(2))

@@ -9,15 +9,15 @@ constexpr int headerBottom = 54;
 constexpr int settingsLeft = 140, settingsX = 140, switchLeft = 192, switchX = 274;
 constexpr int hideLeft = 327, hideX = 342;
 constexpr int tabsTop = 56, tabsHeight = 38, tabWidth = (right - left) / 2;
-constexpr int heroTop = 106, heroBottom = 253;
+constexpr int heroTop = 106, heroBottom = 232;
 constexpr int pointerTop = 133, cardStep = 225, tonesTop = 40, volumeRow = 142;
 inline int pointerRow(int index) {
     return pointerTop + index / 2 * cardStep + volumeRow + (index % 2) * 36;
 }
-constexpr int gridTop = 267, columns = 4, tileWidth = 81, tileHeight = 74;
-constexpr int tileStepX = 89, tileStepY = 82;
+constexpr int gridTop = 244, columns = 4, tileWidth = 81, tileHeight = 74, keyHeight = 58;
+constexpr int tileStepX = 89, tileStepY = 64;
 constexpr int gridRows = (PADO_BANK_COUNT + columns - 1) / columns;
-constexpr int gridBottom = gridTop + (gridRows - 1) * tileStepY + tileHeight;
+constexpr int gridBottom = gridTop + (gridRows - 1) * tileStepY + keyHeight;
 constexpr int sliders = 4, trackLeft = 125, trackRight = 305, firstRow = 454, rowHeight = 37;
 constexpr int footerRule = 597, footerTop = 602, quitLeft = 300, quitX = 302;
 
@@ -29,11 +29,9 @@ enum class Target {
     Hide,
     Tab,
     Keyboard,
-    Demo,
     Preset,
     Slider,
     PointerSwitch,
-    PointerDemo,
     Tone,
     Status,
     Quit
@@ -59,7 +57,6 @@ inline Hit hitTest(int x, int y, bool mouseTab) {
             int dy = y - (pointerTop + i * cardStep);
             if (dy >= 0 && dy < 34) {
                 if (x >= right - 54) return {Target::PointerSwitch, i};
-                if (x < left + 120) return {Target::PointerDemo, i};
             }
             if (dy >= tonesTop && dy < tonesTop + tileHeight && (x - left) % tileStepX < tileWidth)
                 return {Target::Tone, i * PADO_TONE_COUNT + (x - left) / tileStepX};
@@ -72,9 +69,10 @@ inline Hit hitTest(int x, int y, bool mouseTab) {
     }
     if (y >= heroTop && y <= heroBottom) {
         if (x >= 266 && y <= heroTop + 42) return {Target::Keyboard};
-        return {Target::Demo};
+        return {Target::None};
     }
-    if (y >= gridTop && y <= gridBottom) {
+    if (y >= gridTop && y < gridBottom && (y - gridTop) % tileStepY < keyHeight &&
+        (x - left) % tileStepX < tileWidth) {
         int slot = columns * ((y - gridTop) / tileStepY) + (x - left) / tileStepX;
         return slot < PADO_BANK_COUNT ? Hit{Target::Preset, slot} : Hit{Target::None};
     }

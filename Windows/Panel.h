@@ -32,7 +32,7 @@ struct Panel {
     bool enabled = true, background = true, mouseTab = false;
     int bank = PADO_DEFAULT_PRESET;
     int levels[4];
-    bool pressed = false, demo = false, audioReady = false, listening = false;
+    bool pressed = false, audioReady = false, listening = false;
     int focus = -1;
     PointerLevels &pointer(int index) { return index ? inputs.scroll : inputs.click; }
     int &level(int index) {
@@ -130,7 +130,7 @@ inline void toggleSwitch(Graphics &g, int x, int y, bool on, DWORD accent) {
 
 inline void drawPointer(Graphics &g, const Panel &p) {
     using namespace layout;
-    SolidBrush dim(rgb(0x40424d)), knob(rgb(white)), dark(rgb(0x17181d));
+    SolidBrush dim(rgb(0x40424d)), knob(rgb(white));
     text(g, L"마우스와 트랙패드에 같은 소리가 적용됩니다.", left, 100, 350, 26, 12, gray);
     for (int i = 0; i < 2; i++) {
         const auto &levels = i ? p.inputs.scroll : p.inputs.click;
@@ -138,9 +138,6 @@ inline void drawPointer(Graphics &g, const Panel &p) {
         DWORD accent = pado_pointer_preset(levels.tone, i != 0)->accent;
         SolidBrush tint(rgb(accent));
         text(g, i ? L"스크롤" : L"클릭", left, top, 78, 32, 16, white, true);
-        g.FillEllipse(&tint, 88, top + 4, 24, 24);
-        Point play[] = {{97, top + 11}, {97, top + 21}, {105, top + 16}};
-        g.FillPolygon(&dark, play, 3);
         toggleSwitch(g, right - 38, top + 6, levels.enabled, accent);
         for (int j = 0; j < PADO_TONE_COUNT; j++) {
             int x = left + j * tileStepX, y = top + tonesTop;
@@ -185,7 +182,7 @@ inline void draw(Graphics &g, const Panel &p) {
     text(g, L"설정", settingsX, 10, 50, 36, 13, gray, true, StringAlignmentCenter);
     text(g, L"전체 소리", 192, 10, 81, 36, 12, gray, false, StringAlignmentCenter);
     toggleSwitch(g, switchX, 19, p.enabled, t.accent);
-    SolidBrush whiteBrush(rgb(white)), tint(rgb(t.accent)), dark(rgb(0x17181d));
+    SolidBrush whiteBrush(rgb(white)), tint(rgb(t.accent));
     Pen line(rgb(gray), 1.6f);
     g.DrawLine(&line, hideX, 29, hideX + 14, 29); // hide to tray
     box(g, left, tabsTop, right - left, tabsHeight, 11, 0x26272e, 0x26272e);
@@ -207,34 +204,28 @@ inline void draw(Graphics &g, const Panel &p) {
             GraphicsPath path;
             for (int j = 0; j < 344; j += 2) {
                 auto at = [v](int n) {
-                    return 144 + v * 45 + 23 * std::cos(.023f * n + 2.85f * v);
+                    return 138 + v * 37 + 23 * std::cos(.023f * n + 2.85f * v);
                 };
                 path.AddLine(20.f + j, at(j), 22.f + j, at(j + 2));
             }
             g.DrawPath(&wave, &path);
         }
-        cap(g, p.bank, 192, 153, 75, false, p.pressed);
+        cap(g, p.bank, 192, 145, 61, false, p.pressed);
         text(g, L"타건음", 261, heroTop + 8, 52, 30, 12, white, true, StringAlignmentCenter);
         toggleSwitch(g, 314, heroTop + 13, p.inputs.keyboard, t.accent);
-        text(g, t.name.c_str(), 34, 181, 220, 38, 24, white, true);
+        text(g, t.name.c_str(), 34, 164, 220, 38, 24, white, true);
         std::wstring detail = t.kind + L"  ·  " + t.character + L"  ·  " + t.source;
-        text(g, detail.c_str(), 35, 216, 261, 24, 12, gray);
-        g.FillEllipse(&tint, 305, 191, 42, 42);
-        Point triangle[] = {{321, 203}, {321, 221}, {336, 212}};
-        if (p.demo)
-            g.FillRectangle(&dark, 319, 205, 14, 14);
-        else
-            g.FillPolygon(&dark, triangle, 3);
+        text(g, detail.c_str(), 35, 198, 310, 24, 12, gray);
         for (unsigned tile = 0; tile < PADO_BANK_COUNT; tile++) {
             int i = pado_display_order(tile);
             int x = left + (tile % columns) * tileStepX, y = gridTop + (tile / columns) * tileStepY;
             bool selected = i == p.bank;
             DWORD bg = selected ? 0x2c3138 : 0x202129;
-            box(g, x, y, tileWidth, tileHeight, 12, bg, bg, selected ? t.accent : 0x2b2d34);
-            cap(g, i, x + 40, y + 18, 25, true);
-            text(g, theme(i).name.c_str(), x, y + 32, tileWidth, 19, 12, white, true,
+            box(g, x, y, tileWidth, keyHeight, 12, bg, bg, selected ? t.accent : 0x2b2d34);
+            cap(g, i, x + 40, y + 14, 21, true);
+            text(g, theme(i).name.c_str(), x, y + 23, tileWidth, 17, 12, white, true,
                  StringAlignmentCenter);
-            text(g, theme(i).character.c_str(), x, y + 50, tileWidth, 17, 11,
+            text(g, theme(i).character.c_str(), x, y + 39, tileWidth, 16, 11,
                  selected ? t.accent : gray, false, StringAlignmentCenter);
         }
         const wchar_t *labels[] = {L"음량", L"음높이", L"키 뗄 때", L"좌우 폭"};
@@ -274,10 +265,8 @@ inline void draw(Graphics &g, const Panel &p) {
         Pen ring(rgb(t.accent), 1.5f);
         if (p.mouseTab)
             g.DrawRectangle(&ring, 28, pointerRow(p.focus) - 16, 328, 32);
-        else if (p.focus < sliders)
-            g.DrawRectangle(&ring, 17, firstRow + rowHeight * p.focus - 16, 350, 32);
         else
-            g.DrawRectangle(&ring, 300, 186, 52, 52);
+            g.DrawRectangle(&ring, 17, firstRow + rowHeight * p.focus - 16, 350, 32);
     }
 }
 } // namespace ui

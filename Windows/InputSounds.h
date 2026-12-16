@@ -4,9 +4,9 @@
 #include "../Core/Presets.h"
 
 struct PointerLevels {
-    int tone;
-    bool enabled = false;
-    int volume = 40;
+    int volume;
+    int tone = PADO_DEFAULT_POINTER_TONE;
+    bool enabled = true;
     int pitch = 50; // The same 0..100 slider position as the keyboard.
     float semitones() const { return float((pitch - 50) * PADO_PITCH_RANGE / 50); }
 
@@ -18,7 +18,7 @@ struct PointerLevels {
 
 struct InputSounds {
     bool keyboard = true;
-    PointerLevels click{PADO_CLICK}, scroll{PADO_WHEEL};
+    PointerLevels click{PADO_DEFAULT_CLICK_PERCENT}, scroll{PADO_DEFAULT_SCROLL_PERCENT};
     bool wantsPointer() const { return click.enabled || scroll.enabled; }
 
     // Both devices use the same tones. Ignore raw motion and device identifiers.

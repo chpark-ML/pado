@@ -20,8 +20,8 @@ final class Input {
     func listenLocally() {
         guard local == nil else { return }
         local = NSEvent.addLocalMonitorForEvents(matching: [
-            .keyDown, .keyUp, .flagsChanged, .leftMouseDown, .leftMouseUp, .rightMouseDown,
-            .rightMouseUp, .scrollWheel,
+            // Primary clicks operate the panel. Don't layer them over card previews.
+            .keyDown, .keyUp, .flagsChanged, .rightMouseDown, .rightMouseUp, .scrollWheel,
         ]) {
             [weak self] event in
             guard let self, NSApp.isActive, self.auditioning else { return event }

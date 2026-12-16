@@ -30,9 +30,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
         ) { [weak self] _ in self?.studio.update() }
-        if !UserDefaults.standard.bool(forKey: DefaultsKey.didShow) || LaunchOption.show.isSet {
+        let firstLaunch = !UserDefaults.standard.bool(forKey: DefaultsKey.didShow)
+        if firstLaunch || LaunchOption.show.isSet {
             UserDefaults.standard.set(true, forKey: DefaultsKey.didShow)
-            if !studio.pointerGlobal { studio.showInputSetup() }
+            if firstLaunch || !studio.pointerGlobal { studio.showInputSetup() }
             DispatchQueue.main.async { [weak self] in self?.show() }
         }
     }

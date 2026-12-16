@@ -55,8 +55,6 @@ import AppKit
     await model.resetInputAccess()
     precondition(requests == 0 && opened == 0 && resets == 0)
     // A closed panel and a pending keyboard grant must not stop pointer sounds.
-    model.prefs.inputs.click.enabled = true
-    model.prefs.inputs.scroll.enabled = true
     model.show(false)
     precondition(model.pointerGlobal && !model.keyboardGlobal && model.waitingForInput && model.audioRunning)
     precondition(pointerMask.contains(.rightMouseUp) && pointerMask.contains(.scrollWheel))
@@ -69,7 +67,8 @@ import AppKit
     precondition(!model.waitingForPointer && model.pointerGlobal)
     model.setBackground(false)
     precondition(pointerMask.isEmpty && !model.pointerGlobal && !model.audioRunning)
-    model.prefs.inputs = InputSounds()
+    model.prefs.inputs.click.enabled = false
+    model.prefs.inputs.scroll.enabled = false
     precondition(model.page == .instrument && !model.waitingForInput && !model.prefs.everywhere)
     model.setBackground(true)
     precondition(model.page == .input && requests == 0)

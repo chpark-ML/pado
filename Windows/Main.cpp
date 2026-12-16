@@ -11,7 +11,7 @@
 
 namespace {
 constexpr UINT TrayEvent = WM_APP + 1;
-constexpr int Refresh = 1, Pulse = 2, Pattern = 3, PointerPreview = 4;
+constexpr int Refresh = 1, Pulse = 2, Pattern = 3;
 constexpr wchar_t ClassName[] = L"Pado.Keyboard.Desktop";
 // Tray and settings menu items.
 enum Command : UINT_PTR { OpenPanel = 1, ToggleSound, ToggleBackground, ResetSound, About, Quit };
@@ -21,17 +21,19 @@ Audio audio;
 keys::Held held;
 NOTIFYICONDATAW tray{};
 float scale = 1;
-int drag = -1, step = 0, pointerGroup = -1, pointerStep = 0;
+int drag = -1;
+enum class Preview { None, Keyboard, Click, Scroll };
+Preview preview = Preview::None;
+unsigned step = 0;
+bool briefPreview = false;
 bool registered = false, pointerRegistered = false;
 
 void paint(HWND hwnd) {
     InvalidateRect(hwnd, nullptr, FALSE);
 }
-void cancelDemo(HWND hwnd) {
+void cancelPreview(HWND hwnd) {
     KillTimer(hwnd, Pattern);
-    KillTimer(hwnd, PointerPreview);
-    pointerGroup = -1;
-    panel.demo = false;
+    preview = Preview::None;
     step = 0;
 }
 void updateInput(HWND hwnd, bool wanted) {
@@ -56,7 +58,7 @@ void updateInput(HWND hwnd, bool wanted) {
                       (!panel.inputs.wantsPointer() || pointerRegistered);
 }
 void sync(HWND hwnd) {
-    if (!panel.enabled) cancelDemo(hwnd);
+    if (!panel.enabled) cancelPreview(hwnd);
     bool wanted = panel.enabled && (panel.background || IsWindowVisible(hwnd));
     updateInput(hwnd, wanted);
     audio.enable(wanted);
@@ -85,7 +87,14 @@ void rawInput(HWND hwnd, HRAWINPUT handle) {
     UINT size = sizeof(raw);
     if (GetRawInputData(handle, RID_INPUT, &raw, &size, sizeof(RAWINPUTHEADER)) == UINT(-1)) return;
     if (raw.header.dwType == RIM_TYPEMOUSE && pointerRegistered && audio.ready) {
-        panel.inputs.play(audio.mixer, raw.data.mouse, GetTickCount64());
+        // Primary clicks on Pado controls should not double the sound of a preview.
+        auto &mouse = raw.data.mouse;
+        if (mouse.usButtonFlags & (RI_MOUSE_LEFT_BUTTON_DOWN | RI_MOUSE_LEFT_BUTTON_UP)) {
+            DWORD point = GetMessagePos();
+            if (WindowFromPoint({GET_X_LPARAM(point), GET_Y_LPARAM(point)}) == hwnd)
+                mouse.usButtonFlags &= ~(RI_MOUSE_LEFT_BUTTON_DOWN | RI_MOUSE_LEFT_BUTTON_UP);
+        }
+        panel.inputs.play(audio.mixer, mouse, GetTickCount64());
         return;
     }
     if (raw.header.dwType != RIM_TYPEKEYBOARD || !registered) return;
@@ -97,43 +106,39 @@ void rawInput(HWND hwnd, HRAWINPUT handle) {
 }
 void pattern(HWND hwnd) {
     KillTimer(hwnd, Pattern);
-    if (step >= 2 * PADO_DEMO_STEPS || !panel.demo) {
-        cancelDemo(hwnd);
-        paint(hwnd);
+    if (preview == Preview::None || !audio.ready || !panel.enabled) {
+        cancelPreview(hwnd);
         return;
     }
-    if (!audio.ready) {
-        SetTimer(hwnd, Pattern, 80, nullptr);
-        return;
+    PadoPreviewStep event;
+    if (preview == Preview::Keyboard) {
+        event = pado_key_preview(step++, briefPreview);
+        play(hwnd, event.key, event.action == PadoRelease);
+    } else {
+        bool scroll = preview == Preview::Scroll;
+        const auto &levels = panel.pointer(scroll);
+        event = pado_pointer_preview(step++, scroll, levels.tone, briefPreview);
+        levels.play(audio.mixer, event.action, false, event.distance, GetTickCount64());
     }
-    bool up = step % 2;
-    const PadoDemoStep *demo = pado_demo_step(step++ / 2);
-    play(hwnd, demo->key, up);
-    SetTimer(hwnd, Pattern, up ? demo->gap_ms : unsigned(PADO_KEY_HOLD_MS), nullptr);
+    if (event.delay_ms)
+        SetTimer(hwnd, Pattern, event.delay_ms, nullptr);
+    else
+        cancelPreview(hwnd);
 }
-void toggleDemo(HWND hwnd) {
-    if (panel.demo)
-        cancelDemo(hwnd);
-    else {
-        if (!panel.enabled) {
-            panel.enabled = true;
-            sync(hwnd);
-            settings::save(panel);
-        }
-        panel.demo = true;
-        pattern(hwnd);
-    }
-    paint(hwnd);
+void startPreview(HWND hwnd, Preview target, bool brief = false) {
+    cancelPreview(hwnd);
+    preview = target;
+    briefPreview = brief;
+    pattern(hwnd);
 }
 void choose(HWND hwnd, int index) {
-    cancelDemo(hwnd);
     panel.bank = index;
-    play(hwnd, PADO_PREVIEW_KEY, false);
+    startPreview(hwnd, Preview::Keyboard);
     paint(hwnd);
     settings::save(panel);
 }
 void hide(HWND hwnd) {
-    cancelDemo(hwnd);
+    cancelPreview(hwnd);
     ShowWindow(hwnd, SW_HIDE);
     sync(hwnd);
 }
@@ -171,7 +176,7 @@ void menu(HWND hwnd) {
     case ToggleSound: toggle(hwnd); return;
     case ToggleBackground: panel.background = !panel.background; break;
     case ResetSound:
-        cancelDemo(hwnd);
+        cancelPreview(hwnd);
         panel.inputs = InputSounds{};
         panel.bank = PADO_DEFAULT_PRESET;
         fromLevels(pado_default_levels(), panel.levels);
@@ -192,30 +197,9 @@ void menu(HWND hwnd) {
     sync(hwnd);
     settings::save(panel);
 }
-void pointerPattern(HWND hwnd) {
-    KillTimer(hwnd, PointerPreview);
-    if (pointerGroup < 0 || !panel.enabled || !audio.ready) return;
-    const auto &levels = panel.pointer(pointerGroup);
-    bool scroll = pointerGroup == 1;
-    bool glide = scroll && levels.tone == PADO_POP_GLIDE;
-    int count = glide ? 12 : scroll ? 4 : 2;
-    auto action = scroll ? PadoScroll : pointerStep ? PadoRelease : PadoPress;
-    float distance = 5.f + 22.f * std::sin(3.14159265f * pointerStep / count);
-    levels.play(audio.mixer, action, false, distance, GetTickCount64());
-    if (++pointerStep < count)
-        SetTimer(hwnd, PointerPreview, glide ? 32 : 90, nullptr);
-    else
-        pointerGroup = -1;
-}
-void previewPointer(HWND hwnd, int group) {
-    cancelDemo(hwnd);
-    pointerGroup = group;
-    pointerStep = 0;
-    pointerPattern(hwnd);
-}
 void selectTab(HWND hwnd, bool mouse) {
     if (panel.mouseTab == mouse) return;
-    cancelDemo(hwnd);
+    cancelPreview(hwnd);
     if (drag >= 0) {
         drag = -1;
         ReleaseCapture();
@@ -247,14 +231,14 @@ void click(HWND hwnd, int x, int y) {
     case Target::Tab: selectTab(hwnd, hit.index == 1); break;
     case Target::Keyboard:
         panel.inputs.keyboard = !panel.inputs.keyboard;
-        cancelDemo(hwnd);
+        cancelPreview(hwnd);
         sync(hwnd);
         settings::save(panel);
         break;
     case Target::PointerSwitch: {
         auto &level = panel.pointer(hit.index);
         level.enabled = !level.enabled;
-        cancelDemo(hwnd);
+        cancelPreview(hwnd);
         sync(hwnd);
         settings::save(panel);
         break;
@@ -263,14 +247,13 @@ void click(HWND hwnd, int x, int y) {
         int group = hit.index / PADO_TONE_COUNT;
         panel.pointer(group).tone = hit.index % PADO_TONE_COUNT;
         settings::save(panel);
-        previewPointer(hwnd, group);
+        startPreview(hwnd, group ? Preview::Scroll : Preview::Click);
         paint(hwnd);
         break;
     }
-    case Target::PointerDemo: previewPointer(hwnd, hit.index); break;
-    case Target::Demo: toggleDemo(hwnd); break;
     case Target::Preset: choose(hwnd, pado_display_order(hit.index)); break;
     case Target::Slider:
+        cancelPreview(hwnd);
         drag = hit.index;
         SetCapture(hwnd);
         slide(hwnd, x);
@@ -291,12 +274,12 @@ void keyCommand(HWND hwnd, WPARAM key) {
     else if (key == VK_TAB && (GetKeyState(VK_CONTROL) & 0x8000))
         selectTab(hwnd, !panel.mouseTab);
     else if (key == VK_TAB) {
-        panel.focus = (panel.focus + 1) % (panel.mouseTab ? 4 : 5);
+        panel.focus = (panel.focus + 1) % layout::sliders;
         paint(hwnd);
-    } else if (key == VK_RETURN && panel.mouseTab && panel.focus >= 0)
-        previewPointer(hwnd, panel.focus / 2);
-    else if (key == VK_RETURN && panel.focus == 4)
-        toggleDemo(hwnd);
+    } else if (key == VK_RETURN && panel.focus >= 0)
+        startPreview(hwnd, !panel.mouseTab   ? Preview::Keyboard
+                           : panel.focus < 2 ? Preview::Click
+                                             : Preview::Scroll);
     else if (panel.focus >= 0 && panel.focus < 4 && (key == VK_LEFT || key == VK_RIGHT)) {
         auto &level = panel.level(panel.focus);
         level = std::clamp(level + (key == VK_LEFT ? -1 : 1), 0,
@@ -346,7 +329,6 @@ LRESULT CALLBACK procedure(HWND hwnd, UINT msg, WPARAM w, LPARAM l) {
         return TRUE;
     case WM_TIMER:
         if (w == Pattern) pattern(hwnd);
-        if (w == PointerPreview) pointerPattern(hwnd);
         if (w == Pulse) {
             KillTimer(hwnd, Pulse);
             panel.pressed = false;
@@ -370,10 +352,11 @@ LRESULT CALLBACK procedure(HWND hwnd, UINT msg, WPARAM w, LPARAM l) {
             drag = -1;
             ReleaseCapture();
             settings::save(panel);
-            if (panel.mouseTab)
-                previewPointer(hwnd, row / 2);
-            else
-                play(hwnd, PADO_PREVIEW_KEY, false);
+            startPreview(hwnd,
+                         !panel.mouseTab ? Preview::Keyboard
+                         : row < 2       ? Preview::Click
+                                         : Preview::Scroll,
+                         true);
         }
         return 0;
     case WM_CAPTURECHANGED: drag = -1; return 0;
@@ -432,7 +415,12 @@ int smoke() {
         return false;
     };
     updateInput(hidden, true);
-    bool defaults = sink(6) && !sink(2);
+    bool defaults = sink(6) && sink(2) && panel.levels[0] == 251 && panel.inputs.click.enabled &&
+                    panel.inputs.scroll.enabled && panel.inputs.click.volume == 58 &&
+                    panel.inputs.scroll.volume == 40;
+    panel.inputs.click.enabled = panel.inputs.scroll.enabled = false;
+    updateInput(hidden, true);
+    bool keyboardOnly = sink(6) && !sink(2);
     panel.inputs.click.enabled = true;
     updateInput(hidden, true);
     bool both = sink(6) && sink(2);
@@ -442,7 +430,9 @@ int smoke() {
     updateInput(hidden, false);
     bool stopped = !sink(6) && !sink(2);
     DestroyWindow(hidden);
-    if (!defaults || !both || !pointerOnly || !stopped || registered || pointerRegistered) return 9;
+    if (!defaults || !keyboardOnly || !both || !pointerOnly || !stopped || registered ||
+        pointerRegistered)
+        return 9;
 
     float l[2048], r[2048];
     RAWINPUT raw{};
@@ -467,7 +457,7 @@ int smoke() {
     if (!audible(RI_MOUSE_LEFT_BUTTON_DOWN) || !audible(RI_MOUSE_HWHEEL)) return 13;
     panel.inputs.click.volume = 0;
     if (audible(RI_MOUSE_RIGHT_BUTTON_DOWN)) return 14;
-    if (panel.inputs.scroll.tone != PADO_WHEEL || panel.inputs.click.tone != PADO_CLICK) return 15;
+    if (panel.inputs.scroll.tone != PADO_SOFT || panel.inputs.click.tone != PADO_SOFT) return 15;
     panel.inputs = InputSounds{};
     for (unsigned b = 0; b < PADO_BANK_COUNT; b++) {
         pado_reset(audio.mixer);
