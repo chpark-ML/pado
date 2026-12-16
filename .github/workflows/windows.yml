@@ -13,7 +13,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 12
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Select 64-bit MinGW
         shell: pwsh
         run: |
@@ -25,11 +25,11 @@ jobs:
           }
       - name: Build and test the Windows app
         run: python Windows/build.py --test
-      - uses: actions/upload-artifact@v4
+      - name: Prepare portable download
+        shell: pwsh
+        run: Expand-Archive -Path dist/Pado-Windows-x64.zip -DestinationPath dist/portable
+      - uses: actions/upload-artifact@v7
         with:
           name: Pado-Windows-x64
-          path: |
-            dist/Pado-Windows-x64.zip
-            .build/Windows.png
-          include-hidden-files: true
+          path: dist/portable/
           if-no-files-found: error

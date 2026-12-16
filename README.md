@@ -4,11 +4,13 @@ macOS 메뉴바와 Windows 시스템 트레이에서 키보드 타건음을 재�
 
 [네 가지 타건음 비교하기 · WAV, 8초](https://github.com/chpark-ML/Pado/raw/refs/heads/main/Pado-demo.wav)
 
-<img src="Pado.png" alt="Pado에서 키보드 소리와 음량, 음높이, 키를 뗄 때의 음량, 좌우 폭을 조절하는 화면" width="368">
+| macOS | Windows |
+| --- | --- |
+| <img src="Pado.png" alt="Pado 메뉴바 패널" width="325"> | <img src="Windows/Preview.png" alt="Pado 시스템 트레이 패널" width="334"> |
 
 ## Windows 10 · 11 (x64)
 
-[Windows 빌드](https://github.com/chpark-ML/Pado/actions/workflows/windows.yml)에서 성공한 실행의 `Pado-Windows-x64` 아티팩트를 받습니다. GitHub 로그인이 필요합니다. 아티팩트 안의 `Pado-Windows-x64.zip`을 풀고 `Pado.exe`를 실행합니다. 음원은 실행 파일에 포함되어 있습니다. 코드 서명이 없는 빌드입니다.
+[Windows 빌드](https://github.com/chpark-ML/Pado/actions/workflows/windows.yml)에서 성공한 실행의 `Pado-Windows-x64` 아티팩트를 받습니다. GitHub 로그인이 필요합니다. 다운로드한 ZIP 파일을 풀고 `Pado.exe`를 실행합니다. 음원은 실행 파일에 포함되어 있습니다. 코드 서명이 없는 빌드입니다.
 
 - ‘−’ 또는 Esc로 창을 숨깁니다. 시스템 트레이의 Pado 아이콘을 클릭하면 다시 열립니다.
 - 설정 또는 트레이 우클릭 메뉴에서 **백그라운드에서 재생**과 **보조 키 소리**를 변경합니다. 완전히 닫으려면 **종료**를 선택합니다.
