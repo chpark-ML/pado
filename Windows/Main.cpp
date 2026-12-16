@@ -7,6 +7,7 @@
 #include "Audio.h"
 #include "Keys.h"
 #include "Panel.h"
+#include "Settings.h"
 
 namespace {
 constexpr UINT TrayEvent = WM_APP + 1;
@@ -15,8 +16,6 @@ constexpr wchar_t ClassName[] = L"Pado.Keyboard.Desktop";
 // Tray and settings menu items.
 enum Command : UINT_PTR { OpenPanel = 1, ToggleSound, ToggleBackground, ResetSound, About, Quit };
 const UINT taskbarCreated = RegisterWindowMessageW(L"TaskbarCreated");
-const wchar_t settings[] = L"Software\\Pado\\Keyboard";
-const wchar_t *levelNames[] = {L"Volume", L"Pitch", L"Release", L"Width"};
 Panel panel;
 Audio audio;
 keys::Held held;
@@ -24,38 +23,6 @@ NOTIFYICONDATAW tray{};
 float scale = 1;
 int drag = -1, step = 0;
 bool registered = false;
-
-int readSetting(const wchar_t *name, int fallback, int maximum) {
-    DWORD value = 0, size = sizeof(value);
-    if (RegGetValueW(HKEY_CURRENT_USER, settings, name, RRF_RT_REG_DWORD, nullptr, &value, &size) !=
-            ERROR_SUCCESS ||
-        value > static_cast<DWORD>(maximum))
-        return fallback;
-    return static_cast<int>(value);
-}
-void loadSettings() {
-    panel.bank = readSetting(L"Bank", PADO_DEFAULT_PRESET, PADO_BANK_COUNT - 1);
-    panel.enabled = readSetting(L"Enabled", 1, 1);
-    panel.background = readSetting(L"Background", 1, 1);
-    for (int i = 0; i < 4; i++)
-        panel.levels[i] =
-            readSetting(levelNames[i], panel.levels[i], i == 0 ? PADO_MAX_VOLUME_PERCENT : 100);
-}
-void saveSettings() {
-    HKEY key;
-    if (RegCreateKeyExW(HKEY_CURRENT_USER, settings, 0, nullptr, 0, KEY_SET_VALUE, nullptr, &key,
-                        nullptr) != ERROR_SUCCESS)
-        return;
-    auto put = [key](const wchar_t *name, DWORD v) {
-        RegSetValueExW(key, name, 0, REG_DWORD, reinterpret_cast<const BYTE *>(&v), sizeof(v));
-    };
-    put(L"Bank", panel.bank);
-    put(L"Enabled", panel.enabled);
-    put(L"Background", panel.background);
-    for (int i = 0; i < 4; i++)
-        put(levelNames[i], panel.levels[i]);
-    RegCloseKey(key);
-}
 
 void paint(HWND hwnd) {
     InvalidateRect(hwnd, nullptr, FALSE);
@@ -142,7 +109,7 @@ void toggleDemo(HWND hwnd) {
         if (!panel.enabled) {
             panel.enabled = true;
             sync(hwnd);
-            saveSettings();
+            settings::save(panel);
         }
         panel.demo = true;
         pattern(hwnd);
@@ -154,7 +121,7 @@ void choose(HWND hwnd, int index) {
     panel.bank = index;
     play(hwnd, PADO_PREVIEW_KEY, false);
     paint(hwnd);
-    saveSettings();
+    settings::save(panel);
 }
 void hide(HWND hwnd) {
     cancelDemo(hwnd);
@@ -169,7 +136,7 @@ void show(HWND hwnd) {
 void toggle(HWND hwnd) {
     panel.enabled = !panel.enabled;
     sync(hwnd);
-    saveSettings();
+    settings::save(panel);
 }
 void menu(HWND hwnd) {
     HMENU popup = CreatePopupMenu();
@@ -211,7 +178,7 @@ void menu(HWND hwnd) {
     default: return;
     }
     sync(hwnd);
-    saveSettings();
+    settings::save(panel);
 }
 void slide(HWND hwnd, int x) {
     double fraction = std::clamp(
@@ -261,7 +228,7 @@ void keyCommand(HWND hwnd, WPARAM key) {
         auto &level = panel.levels[panel.focus];
         level = std::clamp(level + (key == VK_LEFT ? -1 : 1), 0,
                            panel.focus == 0 ? PADO_MAX_VOLUME_PERCENT : 100);
-        saveSettings();
+        settings::save(panel);
         paint(hwnd);
     } else if (key == VK_F10)
         menu(hwnd);
@@ -327,7 +294,7 @@ LRESULT CALLBACK procedure(HWND hwnd, UINT msg, WPARAM w, LPARAM l) {
         if (drag >= 0) {
             drag = -1;
             ReleaseCapture();
-            saveSettings();
+            settings::save(panel);
             play(hwnd, PADO_PREVIEW_KEY, false);
         }
         return 0;
@@ -418,7 +385,7 @@ int run(HINSTANCE instance, bool test) {
         SetForegroundWindow(old);
         return 0;
     }
-    loadSettings();
+    settings::load(panel);
     std::srand(static_cast<unsigned>(std::time(nullptr)));
     WNDCLASSW wc{};
     wc.lpfnWndProc = procedure;
