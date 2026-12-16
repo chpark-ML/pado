@@ -39,8 +39,7 @@ enum {
     PADO_KEY_HOLD_MS = 66,   // key-down to key-up in previews and the demo
     PADO_DEMO_STEPS = 10,
     PADO_DEFAULT_POINTER_TONE = PADO_SOFT,
-    PADO_DEFAULT_CLICK_PERCENT = 58,
-    PADO_DEFAULT_SCROLL_PERCENT = 40,
+    PADO_DEFAULT_POINTER_PERCENT = 50,
 };
 
 typedef struct {
@@ -58,7 +57,8 @@ PadoLevels pado_default_levels(void);
 // NULL when index >= PADO_DEMO_STEPS.
 const PadoDemoStep *pado_demo_step(unsigned index);
 
-// A card plays a three-second phrase. Slider feedback uses a single gesture.
+// Click cards play three clicks. Keyboard and scroll cards play about three seconds.
+// Slider feedback uses a single gesture.
 // Schedule the next step after delay_ms, or stop after playing a zero-delay step.
 typedef struct {
     PadoAction action;

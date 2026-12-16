@@ -81,11 +81,19 @@ static void presets(void) {
                         assert(s.action == PadoScroll && s.distance > 0);
                     else
                         assert(s.action == (i % 2 ? PadoRelease : PadoPress));
-                    if (!s.delay_ms) break;
+                    if (!s.delay_ms) {
+                        // Each click consists of one press followed by one release.
+                        if (input == 1) assert(i + 1 == (brief ? 2u : 6u));
+                        break;
+                    }
                     duration += s.delay_ms;
                 }
-                assert(brief ? (duration > 0 && duration < 400)
-                             : (duration >= 2800 && duration <= 3100));
+                if (brief)
+                    assert(duration > 0 && duration < 400);
+                else if (input == 1)
+                    assert(duration >= 900 && duration <= 1100);
+                else
+                    assert(duration >= 2800 && duration <= 3100);
             }
         }
     }

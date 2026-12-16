@@ -434,9 +434,11 @@ int smoke() {
         return false;
     };
     updateInput(hidden, true);
-    bool defaults = sink(6) && sink(2) && panel.levels[0] == 251 && panel.inputs.click.enabled &&
-                    panel.inputs.scroll.enabled && panel.inputs.click.volume == 58 &&
-                    panel.inputs.scroll.volume == 40;
+    bool defaults = sink(6) && sink(2) && panel.inputs.click.enabled &&
+                    panel.inputs.scroll.enabled && panel.levels[0] == 100 &&
+                    panel.levels[1] == 50 && panel.levels[2] == 50 && panel.levels[3] == 50 &&
+                    panel.inputs.click.volume == 50 && panel.inputs.scroll.volume == 50 &&
+                    panel.inputs.click.pitch == 50 && panel.inputs.scroll.pitch == 50;
     panel.inputs.click.enabled = panel.inputs.scroll.enabled = false;
     updateInput(hidden, true);
     bool keyboardOnly = sink(6) && !sink(2);

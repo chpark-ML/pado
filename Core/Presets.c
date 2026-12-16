@@ -46,7 +46,7 @@ unsigned pado_display_order(unsigned slot) {
 }
 
 PadoLevels pado_default_levels(void) {
-    return (PadoLevels){.volume = 2.51, .pitch = 0, .release = .48, .width = .46};
+    return (PadoLevels){.volume = pado_volume_at(.5), .pitch = 0, .release = .5, .width = .5};
 }
 
 const PadoDemoStep *pado_demo_step(unsigned index) {
@@ -68,7 +68,7 @@ PadoPreviewStep pado_pointer_preview(unsigned step, bool scroll, unsigned tone, 
     unsigned count = glide ? 12 : scroll ? 4 : 2;
     unsigned interval = glide ? 32 : 90;
     unsigned pos = step % count;
-    unsigned repeats = brief ? 1 : scroll ? 6 : 7;
+    unsigned repeats = brief ? 1 : scroll ? 6 : 3;
     unsigned period = scroll ? 520 : 460;
     unsigned delay = pos + 1 == count ? period - pos * interval : interval;
     PadoAction action = scroll ? PadoScroll : pos ? PadoRelease : PadoPress;

@@ -7,7 +7,8 @@ func verifyPointerInput() throws {
     let wheel = PointerEvent.scroll(phase: [], momentum: [], dx: 0, dy: 1)!
     precondition(swipe.direction == -1 && wheel.direction == 1)
     precondition(swipe.distance == 18 && wheel.distance == 1)
-    precondition(prefs.inputs.route(click)?.volume == 0.58 && prefs.inputs.route(swipe)?.volume == 0.40)
+    precondition(prefs.inputs.route(click)?.volume == 0.5 && prefs.inputs.route(swipe)?.volume == 0.5)
+    precondition(prefs.inputs.click.pitch == 0 && prefs.inputs.scroll.pitch == 0)
     precondition(prefs.inputs.click.tone == Int(PADO_SOFT) && prefs.inputs.scroll.tone == Int(PADO_SOFT))
     prefs.inputs.click.enabled = false
     prefs.inputs.scroll.enabled = false
@@ -55,8 +56,11 @@ func verifyPointerInput() throws {
     let saved = try JSONDecoder().decode(Preferences.self, from: JSONEncoder().encode(prefs))
     precondition(saved.inputs == prefs.inputs)
     prefs.volume = 0.72
+    prefs.pitch = -1
+    prefs.release = 0.48
+    prefs.width = 0.46
     prefs.resetLevels()
-    precondition(prefs.volume == 2.51)
+    precondition(prefs.volume == 1 && prefs.pitch == 0 && prefs.release == 0.5 && prefs.width == 0.5)
     precondition(prefs.inputs == InputSounds())
     print("Pointer routing, local events, momentum suppression and settings passed")
 }
