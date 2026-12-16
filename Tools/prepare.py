@@ -60,7 +60,10 @@ def trim(x, up):
     peak = env.argmax()
     start = max(0,peak - (32 if up else 48))
     idx = start + np.flatnonzero(env[start:] >= .22 * env.max())[0]
-    y = x[max(0,idx*24-60):].copy()
+    # Keep a 0.25 ms ramp, limiting the lead-in to the first clear attack.
+    strong = start + np.flatnonzero(env[start:] >= .40 * env.max())[0]
+    first = max(0, idx*24-12, strong*24-144)
+    y = x[first:].copy()
     # Drop near-silent tails, leaving room for the switch housing resonance.
     active = np.flatnonzero(abs(y) > .018 * np.max(abs(y)))
     y = y[:active[-1]+480]

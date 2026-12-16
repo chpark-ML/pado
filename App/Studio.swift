@@ -11,6 +11,7 @@ struct Controls: Codable {
     var modifiers = true
     var enabled = true
     var everywhere = true
+    var builtIn: Bool?
     var mutedApps: [String:String]?
     var sound: Switch { Switch(rawValue: selection) ?? .pebble }
 }
@@ -52,9 +53,16 @@ final class Studio: ObservableObject {
             prefs = saved
         } else { prefs = Controls() }
         do {
-            audio = try Audio(at: Bundle.main.resourceURL!)
+            audio = try Audio(at: Bundle.main.resourceURL!,useBuiltIn:prefs.builtIn == true)
             audio?.onChange = { [weak self] in self?.update() }
-        } catch { problem = "음원을 불러올 수 없습니다." }
+        } catch {
+            if prefs.builtIn == true {
+                prefs.builtIn = false
+                audio = try? Audio(at: Bundle.main.resourceURL!)
+                audio?.onChange = { [weak self] in self?.update() }
+            }
+            if audio == nil { problem = "음원을 불러올 수 없습니다." }
+        }
         input.onKey = { [weak self] code, up in
             guard let self, self.prefs.enabled, self.global || self.visible else { return }
             if !self.prefs.modifiers && (54...62).contains(code) { return }
@@ -135,6 +143,26 @@ final class Studio: ObservableObject {
         update()
         if !global, let url = URL(string:"x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent") {
             NSWorkspace.shared.open(url)
+        }
+    }
+
+    func routeToBuiltIn(_ enabled: Bool) {
+        stopPreview()
+        let previous = audio
+        previous?.stop()
+        do {
+            // Recreate the graph on return to System Default so it tracks
+            // future device changes. Never change the system-wide route.
+            let next = try Audio(at: Bundle.main.resourceURL!,useBuiltIn:enabled)
+            if prefs.enabled { try next.start() }
+            next.onChange = { [weak self] in self?.update() }
+            previous?.onChange = nil
+            audio = next
+            prefs.builtIn = enabled
+            update()
+        } catch {
+            update()
+            problem = "출력을 변경하지 못했습니다."
         }
     }
 

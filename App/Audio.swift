@@ -37,7 +37,9 @@ final class Audio {
     private let source: AVAudioSourceNode
     var running: Bool { engine.isRunning }
 
-    init(at root: URL) throws {
+    let useBuiltIn: Bool
+    init(at root: URL, useBuiltIn: Bool = false) throws {
+        self.useBuiltIn = useBuiltIn
         let samples = try SampleBank(at: root)
         bank = samples
         let format = AVAudioFormat(standardFormatWithSampleRate: 48000, channels: 2)!
@@ -50,6 +52,10 @@ final class Audio {
                         r.assumingMemoryBound(to: Float.self), count)
             return noErr
         }
+        if useBuiltIn {
+            guard let id = Output.builtIn else { throw CocoaError(.featureUnsupported) }
+            try engine.outputNode.auAudioUnit.setDeviceID(id)
+        }
         engine.attach(source)
         engine.connect(source, to: engine.mainMixerNode, format: format)
         NotificationCenter.default.addObserver(self, selector: #selector(changed),
@@ -60,12 +66,21 @@ final class Audio {
         DispatchQueue.main.async { [weak self] in self?.onChange?() }
     }
     func start() throws {
+        if useBuiltIn {
+            guard let id = Output.builtIn else { throw CocoaError(.featureUnsupported) }
+            let unit = engine.outputNode.auAudioUnit
+            if unit.deviceID != id {
+                stop()
+                try unit.setDeviceID(id)
+            }
+        }
         if !engine.isRunning {
             engine.prepare()
             try engine.start()
         }
     }
     #if DEVELOPMENT
+    var outputID: AudioDeviceID { engine.outputNode.auAudioUnit.deviceID }
     // Render the real AVAudioSourceNode graph without playing anything out loud.
     func verifyOffline() throws {
         let format = AVAudioFormat(standardFormatWithSampleRate:48000, channels:2)!

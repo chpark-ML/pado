@@ -1,10 +1,12 @@
 import AppKit
+import CoreAudio
 import SwiftUI
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private var item: NSStatusItem!
     private let panel = NSPopover()
     private var studio: Studio!
+    private var lastStatus = ""
     private var wakeObserver: NSObjectProtocol?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -43,7 +45,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         let waiting = studio.prefs.enabled && studio.prefs.everywhere && !studio.global && !studio.blocked
         let name = waiting ? "exclamationmark.triangle" :
             (studio.prefs.enabled && !studio.blocked ? "keyboard" : "speaker.slash")
-        if CommandLine.arguments.contains("--report-status") {
+        if CommandLine.arguments.contains("--report-status") && lastStatus != name {
+            lastStatus = name
             print("Pado active=\(studio.prefs.enabled) global=\(studio.global) waiting=\(waiting)")
             fflush(stdout)
         }
@@ -88,6 +91,16 @@ if CommandLine.arguments.contains("--smoke") {
     guard engine.running else { exit(1) }
     print("All banks loaded, AVAudioEngine running")
     engine.stop()
+    if let internalID = Output.builtIn {
+        let system = AudioObjectID(kAudioObjectSystemObject)
+        let original = Output.read(system,kAudioHardwarePropertyDefaultOutputDevice)
+        let routed = try Audio(at: Bundle.main.resourceURL!,useBuiltIn:true)
+        try routed.start()
+        precondition(routed.outputID == internalID)
+        precondition(Output.read(system,kAudioHardwarePropertyDefaultOutputDevice) == original)
+        routed.stop()
+        print("Built-in route verified, system default unchanged")
+    }
     exit(0)
 }
 #endif

@@ -182,7 +182,7 @@ struct Panel: View {
     }
 
     private var settings: some View {
-        VStack(alignment:.leading,spacing:17) {
+        VStack(alignment:.leading,spacing:13) {
             VStack(alignment:.leading,spacing:12) {
                 option("백그라운드에서 재생",Binding(get:{model.prefs.everywhere},set:{ value in
                     if value { model.connect() } else { model.prefs.everywhere = false }
@@ -195,6 +195,9 @@ struct Panel: View {
                         .font(.caption).foregroundStyle(Color.quiet)
                 }
             }.padding(15).background(.white.opacity(0.05),in:RoundedRectangle(cornerRadius:14))
+            option("타건음만 Mac 내장 출력으로 재생",Binding(
+                get:{model.prefs.builtIn == true},set:model.routeToBuiltIn))
+                .help("시스템 출력은 유지합니다. 내장 스피커로 타건음이 들릴 수 있습니다.")
             option("Shift · ⌘ 등 보조 키 소리",$model.prefs.modifiers)
             HStack {
                 Text("자동 음소거 앱")
@@ -221,7 +224,7 @@ struct Panel: View {
             } label: { Label("소리 설정 초기화",systemImage:"arrow.counterclockwise") }
             Spacer(minLength:0)
             VStack(alignment:.leading, spacing:6) {
-                Text("Pado   1.0").font(.system(size:13,weight:.bold,design:.rounded))
+                Text("Pado   1.1").font(.system(size:13,weight:.bold,design:.rounded))
                 Button {
                     if let url = Bundle.main.url(forResource:"Credits",withExtension:"txt") {
                         NSWorkspace.shared.open(url)

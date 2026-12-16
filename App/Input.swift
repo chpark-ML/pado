@@ -53,14 +53,14 @@ final class Input {
         guard enabled, CGPreflightListenEventAccess() else { return }
         let types: [CGEventType] = [.keyDown, .keyUp, .flagsChanged]
         let mask = types.reduce(CGEventMask(0)) { $0 | (1 << $1.rawValue) }
-        guard let port = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .tailAppendEventTap,
+        guard let port = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap,
             options: .listenOnly, eventsOfInterest: mask, callback: { _, type, event, context in
                 if let context {
                     Unmanaged<Input>.fromOpaque(context).takeUnretainedValue().receive(event, type: type)
                 }
                 return Unmanaged.passUnretained(event)
             }, userInfo: Unmanaged.passUnretained(self).toOpaque()) else { return }
-        let runSource = CFMachPortCreateRunLoopSource(nil, port, 0)
+        let runSource = CFMachPortCreateRunLoopSource(nil, port, -1)
         tap = port
         source = runSource
         CFRunLoopAddSource(CFRunLoopGetMain(), runSource, .commonModes)

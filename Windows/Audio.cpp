@@ -48,6 +48,33 @@ static bool currentDevice(IMMDeviceEnumerator *devices, IMMDevice *original) {
     return same;
 }
 
+// Request a small supported shared period (target 4 ms at 48 kHz).
+// Re-activate a fresh client if the driver needs the normal converter path.
+static bool initialize(IMMDevice *device, ComPtr<IAudioClient> &client) {
+    WAVEFORMATEX fmt{WAVE_FORMAT_IEEE_FLOAT,2,48000,48000*8,8,32,0};
+    ComPtr<IAudioClient3> fast;
+    if (SUCCEEDED(device->Activate(__uuidof(IAudioClient3),CLSCTX_ALL,nullptr,
+                                  reinterpret_cast<void**>(fast.GetAddressOf())))) {
+        UINT32 normal=0,unit=0,low=0,high=0;
+        if (SUCCEEDED(fast->GetSharedModeEnginePeriod(&fmt,&normal,&unit,&low,&high)) &&
+            unit && low && high>=low) {
+            UINT32 period=std::max(low,((192u+unit-1)/unit)*unit);
+            if (period<=high && period<normal &&
+                SUCCEEDED(fast->InitializeSharedAudioStream(AUDCLNT_STREAMFLAGS_EVENTCALLBACK,
+                                                          period,&fmt,nullptr))) {
+                client=fast;
+                return true;
+            }
+        }
+    }
+    fast.Reset();
+    if (FAILED(device->Activate(__uuidof(IAudioClient),CLSCTX_ALL,nullptr,
+                                reinterpret_cast<void**>(client.GetAddressOf())))) return false;
+    constexpr DWORD flags=AUDCLNT_STREAMFLAGS_EVENTCALLBACK | AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM |
+                          AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY;
+    return SUCCEEDED(client->Initialize(AUDCLNT_SHAREMODE_SHARED,flags,0,0,&fmt,nullptr));
+}
+
 static void stream(Audio &audio,HANDLE quit,HANDLE signal) {
     ComPtr<IMMDeviceEnumerator> devices;
     ComPtr<IMMDevice> device;
@@ -55,15 +82,10 @@ static void stream(Audio &audio,HANDLE quit,HANDLE signal) {
     ComPtr<IAudioRenderClient> render;
     if (FAILED(CoCreateInstance(__uuidof(MMDeviceEnumerator),nullptr,CLSCTX_ALL,IID_PPV_ARGS(&devices))) ||
         FAILED(devices->GetDefaultAudioEndpoint(eRender,eConsole,&device)) ||
-        FAILED(device->Activate(__uuidof(IAudioClient),CLSCTX_ALL,nullptr,
-                               reinterpret_cast<void**>(client.GetAddressOf())))) return;
+        !initialize(device.Get(),client)) return;
 
-    WAVEFORMATEX fmt{WAVE_FORMAT_IEEE_FLOAT,2,48000,48000*8,8,32,0};
-    constexpr DWORD flags=AUDCLNT_STREAMFLAGS_EVENTCALLBACK | AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM |
-                          AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY;
     UINT32 size=0;
-    if (FAILED(client->Initialize(AUDCLNT_SHAREMODE_SHARED,flags,0,0,&fmt,nullptr)) ||
-        FAILED(client->GetBufferSize(&size)) || FAILED(client->SetEventHandle(signal)) ||
+    if (FAILED(client->GetBufferSize(&size)) || FAILED(client->SetEventHandle(signal)) ||
         FAILED(client->GetService(IID_PPV_ARGS(&render)))) return;
     BYTE *bytes=nullptr;
     if (FAILED(render->GetBuffer(size,&bytes)) ||
