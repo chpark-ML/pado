@@ -1,0 +1,35 @@
+name: Windows installer
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [install.ps1, .github/workflows/install.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    runs-on: windows-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Test the public PowerShell command and update
+        shell: pwsh
+        env:
+          PADO_NO_LAUNCH: '1'
+        run: |
+          $exe = "$env:LOCALAPPDATA\Programs\Pado\Pado.exe"
+          $link = Join-Path ([Environment]::GetFolderPath('Programs')) 'Pado.lnk'
+          $url = "https://raw.githubusercontent.com/$env:GITHUB_REPOSITORY/$env:GITHUB_SHA/install.ps1"
+          foreach ($pass in 1..2) {
+            $log = curl.exe -fsSL --retry 3 $url | powershell.exe -NoProfile -Command -
+            if ($LASTEXITCODE -ne 0 -or !($log -match 'Installed Pado') -or !(Test-Path $exe) -or !(Test-Path $link)) {
+              throw "Installer failed on pass $pass. $log"
+            }
+          }
+          New-Item -ItemType Directory -Force .build | Out-Null
+          $result = Start-Process -FilePath $exe -ArgumentList '--self-test' -NoNewWindow -Wait -PassThru
+          if ($result.ExitCode -ne 0) { throw "Smoke test failed with code $($result.ExitCode)" }

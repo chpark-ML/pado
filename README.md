@@ -8,16 +8,36 @@ macOS 메뉴바와 Windows 시스템 트레이에서 키보드 타건음을 재�
 | --- | --- |
 | <img src="Pado.png" alt="Pado 메뉴바 패널" width="325"> | <img src="Windows/Preview.png" alt="Pado 시스템 트레이 패널" width="334"> |
 
-## Windows 10 · 11 (x64)
+## 설치
 
-[Windows 빌드](https://github.com/chpark-ML/Pado/actions/workflows/windows.yml)에서 성공한 실행의 `Pado-Windows-x64` 아티팩트를 받습니다. GitHub 로그인이 필요합니다. 다운로드한 ZIP 파일을 풀고 `Pado.exe`를 실행합니다. 음원은 실행 파일에 포함되어 있습니다. 코드 서명이 없는 빌드입니다.
+기존 Pado가 실행 중이면 먼저 종료하세요. 두 설치 스크립트는 관리자 권한 없이 [1.1.0 릴리스](https://github.com/chpark-ML/Pado/releases/tag/v1.1.0) 파일을 내려받고 SHA-256을 대조한 뒤 설치합니다. macOS는 로컬 서명이며 공증되지 않았고 Windows 실행 파일은 서명되지 않았습니다. 실행 전에 [macOS 스크립트](install.sh)와 [Windows 스크립트](install.ps1)를 확인할 수 있습니다.
+
+### macOS 14 이상 · Apple Silicon 및 Intel
+
+터미널에서 실행하면 `~/Applications/Pado.app`에 설치됩니다.
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/chpark-ML/Pado/main/install.sh | bash
+```
+
+처음 실행할 때 **입력 모니터링**을 허용하세요. 업데이트 후 권한을 다시 요청받으면 시스템 설정에서 기존 항목을 제거한 후 새 앱을 추가하세요. [macOS ZIP 직접 받기](https://github.com/chpark-ML/Pado/releases/download/v1.1.0/Pado-macOS.zip)
+
+### Windows 10 · 11 x64
+
+PowerShell에서 실행하면 `%LOCALAPPDATA%\Programs\Pado`에 설치되고 시작 메뉴에 등록됩니다.
+
+```powershell
+curl.exe -fsSL https://raw.githubusercontent.com/chpark-ML/Pado/main/install.ps1 | powershell.exe -NoProfile -Command -
+```
+
+[Windows ZIP 직접 받기](https://github.com/chpark-ML/Pado/releases/download/v1.1.0/Pado-Windows-x64.zip)로 설치 없이 실행할 수도 있습니다. 압축을 풀고 `Pado.exe`를 여세요.
 
 - ‘−’ 또는 Esc로 창을 숨깁니다. 시스템 트레이의 Pado 아이콘을 클릭하면 다시 열립니다.
 - 설정 또는 트레이 우클릭 메뉴에서 **백그라운드에서 재생**과 **보조 키 소리**를 변경합니다. 완전히 닫으려면 **종료**를 선택합니다.
 - Windows에서는 Python 3와 64비트 MinGW-w64의 `gcc`, `g++`, `windres`가 PATH에 있을 때 저장소 루트에서 `python Windows/build.py --test`로 빌드합니다. 결과물은 `dist/Pado-Windows-x64.zip`입니다.
 - macOS에서 교차 컴파일하려면 `python3 Windows/build.py --llvm-bin /path/to/llvm-mingw/bin`을 사용합니다.
 
-## macOS 14 이상
+## macOS에서 소스 빌드
 
 Xcode Command Line Tools와 macOS 14 이상 SDK가 필요합니다. 음원과 아이콘은 저장소에 포함되어 있습니다.
 
@@ -34,6 +54,12 @@ open dist/Pado.app
 2. 원하는 키캡을 선택하고 재생 버튼을 누릅니다. 패널을 열어 둔 채 직접 타이핑해도 됩니다. 음량, 음높이(반음 단위), 키를 뗄 때의 상대 음량과 스테레오 폭을 조절할 수 있습니다.
 3. 새로 설치하면 **백그라운드에서 재생**이 기본으로 켜져 있습니다. 이전 버전을 사용했다면 설정에서 이 스위치를 확인하세요. macOS의 **시스템 설정 → 개인정보 보호 및 보안 → 입력 모니터링**에서 Pado를 허용합니다. macOS가 요청하면 앱을 종료한 뒤 다시 실행합니다.
 4. 특정 앱이 맨 앞에 있을 때 소리를 끄려면 그 앱을 실행한 뒤 Pado 설정의 **자동 음소거 앱**에서 선택합니다. 메뉴바 아이콘을 우클릭하면 즉시 타건음을 켜거나 끕니다. 패널 오른쪽 아래 전원 버튼은 앱을 종료합니다.
+
+## 타건음이 늦게 들린다면
+
+블루투스 출력은 기기와 코덱에 따라 지연이 생깁니다. Mac에서는 설정의 **타건음만 Mac 내장 출력으로 재생**을 켜면 다른 앱은 원래 출력 장치를 계속 사용합니다. 내장 스피커에서 주변 사람에게도 소리가 들릴 수 있어 기본값은 꺼짐입니다. Windows에서는 장치가 지원하면 짧은 WASAPI 공유 모드 주기를 요청하고, 지원하지 않으면 표준 경로를 사용합니다.
+
+`python3 Tools/onset.py`는 400개 녹음이 각 최대 진폭의 40%에 처음 도달하기까지 걸린 시간을 측정합니다. 키보드 하드웨어, 운영체제, 출력 장치 지연은 이 값에 포함되지 않습니다.
 
 ## 소리 비교
 
