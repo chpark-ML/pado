@@ -6,7 +6,7 @@ bundle=dist/Pado.app
 flags=(-O -whole-module-optimization)
 if [[ "${1:-}" == "--dev" ]]; then
     bundle=.build/PadoDev.app
-    flags=(-D DEVELOPMENT -Onone Tools/Art.swift Tests/OutputTests.swift)
+    flags=(-D DEVELOPMENT -Onone Tools/Art.swift Tools/Smoke.swift Tests/OutputTests.swift)
 fi
 mkdir -p "$bundle/Contents/"{MacOS,Resources}
 cp Info.plist "$bundle/Contents/"

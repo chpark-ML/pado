@@ -2,30 +2,10 @@ import AppKit
 import Combine
 import ServiceManagement
 
-struct Controls: Codable {
-    var selection = Preset.standard.id
-    var volume = pado_default_levels().volume
-    var pitch = pado_default_levels().pitch
-    var width = pado_default_levels().width
-    var release = pado_default_levels().release
-    var enabled = true
-    var everywhere = true
-    var bluetoothOnly: Bool?
-    var sound: Preset { Preset(id: selection) ?? .standard }
-    var levels: PadoLevels { PadoLevels(volume: volume, pitch: pitch, release: release, width: width) }
-
-    mutating func resetLevels() {
-        let standard = pado_default_levels()
-        (volume, pitch, release, width) = (standard.volume, standard.pitch, standard.release, standard.width)
-    }
-}
-
 final class Studio: ObservableObject {
-    @Published var prefs: Controls {
+    @Published var prefs: Preferences {
         didSet {
-            if let data = try? JSONEncoder().encode(prefs) {
-                defaults.set(data, forKey: "controls.v1")
-            }
+            prefs.save(to: defaults)
             if prefs.enabled != oldValue.enabled || prefs.everywhere != oldValue.everywhere
                 || prefs.bluetoothOnly != oldValue.bluetoothOnly
             {
@@ -68,13 +48,7 @@ final class Studio: ObservableObject {
         self.defaults = defaults
         self.currentOutput = currentOutput
         output = currentOutput()
-        if let data = defaults.data(forKey: "controls.v1"),
-            let saved = try? JSONDecoder().decode(Controls.self, from: data)
-        {
-            prefs = saved
-        } else {
-            prefs = Controls()
-        }
+        prefs = Preferences.load(from: defaults)
         do {
             audio = try Audio(at: Bundle.main.resourceURL!)
             audio?.onChange = { [weak self] in self?.update() }
@@ -89,6 +63,8 @@ final class Studio: ObservableObject {
     }
 
     deinit { retry?.invalidate() }
+
+    // MARK: Audio and input
 
     func show(_ value: Bool) {
         visible = value
@@ -145,6 +121,8 @@ final class Studio: ObservableObject {
         onStatus?()
     }
 
+    // MARK: Settings
+
     func connect() {
         prefs.enabled = true
         prefs.everywhere = true
@@ -169,6 +147,8 @@ final class Studio: ObservableObject {
             }
         } catch { problem = "로그인 항목을 변경할 수 없습니다." }
     }
+
+    // MARK: Playback and previews
 
     private func hit(_ key: UInt32, _ up: Bool) {
         guard prefs.enabled, !waitingForBluetooth else { return }
