@@ -5,7 +5,8 @@ https://github.com/hainguyents13/mechvibes/tree/f36dceaf3143cbcbf26835f76aaa18e6
 
 Pado adapts the built-in recordings. Samples were downmixed, trimmed,
 filtered, faded, normalized and resampled to 48 kHz. Playback varies
-pitch, amplitude and stereo position. See Mechvibes-LICENSE.txt.
+pitch, amplitude and stereo position. Spacebar samples are shortened
+and filtered to reduce resonance. See Mechvibes-LICENSE.txt.
 
 Pebble  ·  topre-purple-hybrid-pbt
 Walnut  ·  cherrymx-black-pbt

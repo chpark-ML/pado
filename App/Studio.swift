@@ -10,7 +10,7 @@ struct Controls: Codable {
     var release = 0.48
     var modifiers = true
     var enabled = true
-    var everywhere = false
+    var everywhere = true
     var mutedApps: [String:String]?
     var sound: Switch { Switch(rawValue: selection) ?? .pebble }
 }
@@ -35,6 +35,7 @@ final class Studio: ObservableObject {
     @Published var login = SMAppService.mainApp.status == .enabled
     @Published var blocked = false
     @Published var appChoices: [String:String] = [:]
+    private var retry: Timer?
     private var workspaceObserver: NSObjectProtocol?
     private var audio: Audio?
     private let input = Input()
@@ -109,6 +110,19 @@ final class Studio: ObservableObject {
         }
         input.setGlobal(shouldRun && permitted && audio?.running == true)
         global = input.global
+        // macOS can grant permission while the popover is closed. Retry until
+        // the event tap and audio route are both ready, without prompting again.
+        if prefs.enabled && prefs.everywhere && !blocked && !global {
+            if retry == nil {
+                retry = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in
+                    self?.update()
+                }
+                retry?.tolerance = 0.5
+            }
+        } else {
+            retry?.invalidate()
+            retry = nil
+        }
         onStatus?()
     }
 

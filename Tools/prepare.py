@@ -75,6 +75,17 @@ def trim(x, up):
     assert np.isfinite(y).all() and len(y)>100
     return np.round(y*32767).astype('<i2').tobytes()
 
+def soft_space(pcm, up):
+    # Retain a little stabilizer attack without the hollow cavity resonance.
+    # A short, zero-phase low-cut leaves the key's leading edge in place.
+    x = np.frombuffer(pcm, '<i2').astype(float)[:48*(25 if up else 36)]
+    kernel = np.hanning(65)
+    x -= .93*np.convolve(x,kernel/kernel.sum(),mode='same')
+    fade = min(len(x),48*16)
+    x[-fade:] *= np.cos(np.linspace(0,np.pi/2,fade))**2
+    x[:12] *= np.linspace(0,1,12)
+    return np.rint(x*(.50 if up else .79)).clip(-32767,32767).astype('<i2').tobytes()
+
 for title,(pack,cutoff) in PACKS.items():
     d = json.loads(source(pack,'json','config.json').read_text())['definitions']
     raw = subprocess.check_output(['ffmpeg','-loglevel','error','-i',str(source(pack,'ogg','sound.ogg')),
@@ -89,6 +100,8 @@ for title,(pack,cutoff) in PACKS.items():
             recording = signal[round(a*48):round(b*48)]
             for up, part in enumerate(split(recording, title == 'Pebble')):
                 pcm = trim(part, up)
+                if key == "Space":
+                    pcm = soft_space(pcm,up)
                 bank += struct.pack('<BBhI',code,up,round(position*100),len(pcm)//2) + pcm
     (ROOT/'Resources'/f'{title}.bank').write_bytes(bank)
     print(title, len(bank))

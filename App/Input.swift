@@ -8,7 +8,7 @@ final class Input {
     private var tap: CFMachPort?
     private var source: CFRunLoopSource?
     private var local: Any?
-    var global: Bool { tap != nil }
+    var global: Bool { tap.map { CFMachPortIsValid($0) && CGEvent.tapIsEnabled(tap: $0) } ?? false }
     private static let masks: [UInt32: UInt64] = [
         59:1, 56:2, 60:4, 55:8, 54:16, 58:32, 61:64, 62:8192, 57:65536
     ]
@@ -43,15 +43,14 @@ final class Input {
     }
 
     func setGlobal(_ enabled: Bool) {
-        guard enabled != global else { return }
-        if !enabled {
+        if enabled && global { return }
+        if tap != nil {
             if let source { CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes) }
             if let tap { CFMachPortInvalidate(tap) }
             source = nil
             tap = nil
-            return
         }
-        guard CGPreflightListenEventAccess() else { return }
+        guard enabled, CGPreflightListenEventAccess() else { return }
         let types: [CGEventType] = [.keyDown, .keyUp, .flagsChanged]
         let mask = types.reduce(CGEventMask(0)) { $0 | (1 << $1.rawValue) }
         guard let port = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .tailAppendEventTap,

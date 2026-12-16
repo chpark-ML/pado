@@ -20,7 +20,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         panel.contentSize = NSSize(width:368,height:548)
         panel.delegate = self
         studio.onStatus = { [weak self] in self?.drawStatus() }
+        if CommandLine.arguments.contains("--background") {
+            studio.prefs.everywhere = true
+            studio.prefs.enabled = true
+        }
         studio.update()
+        if studio.prefs.everywhere && studio.prefs.enabled && !CGPreflightListenEventAccess() &&
+            (!UserDefaults.standard.bool(forKey:"askedForBackground") || CommandLine.arguments.contains("--background")) {
+            UserDefaults.standard.set(true, forKey:"askedForBackground")
+            CGRequestListenEventAccess()
+        }
         wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
             forName:NSWorkspace.didWakeNotification,object:nil,queue:.main
         ) { [weak self] _ in self?.studio.update() }
@@ -31,11 +40,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     }
 
     private func drawStatus() {
-        let name = studio.prefs.enabled && !studio.blocked ? "keyboard" : "speaker.slash"
+        let waiting = studio.prefs.enabled && studio.prefs.everywhere && !studio.global && !studio.blocked
+        let name = waiting ? "exclamationmark.triangle" :
+            (studio.prefs.enabled && !studio.blocked ? "keyboard" : "speaker.slash")
+        if CommandLine.arguments.contains("--report-status") {
+            print("Pado active=\(studio.prefs.enabled) global=\(studio.global) waiting=\(waiting)")
+            fflush(stdout)
+        }
         let icon = NSImage(systemSymbolName:name,accessibilityDescription:"Pado")
         icon?.isTemplate = true
         item.button?.image = icon
-        item.button?.toolTip = "Pado · 우클릭으로 타건음 켜기/끄기"
+        item.button?.toolTip = waiting ? "Pado · 입력 모니터링 권한을 확인하세요" : "Pado · 우클릭으로 타건음 켜기/끄기"
     }
     @objc private func toggle() {
         if NSApp.currentEvent?.type == .rightMouseUp {

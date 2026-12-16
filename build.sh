@@ -5,11 +5,15 @@ source Tools/compiler.sh
 bundle=dist/Pado.app
 flags=(-O -whole-module-optimization)
 if [[ "${1:-}" == "--dev" ]]; then
-    bundle=.build/Pado.app
+    bundle=.build/PadoDev.app
     flags=(-D DEVELOPMENT -Onone Tools/Art.swift)
 fi
 mkdir -p "$bundle/Contents/"{MacOS,Resources}
 cp Info.plist "$bundle/Contents/"
+if [[ "${1:-}" == "--dev" ]]; then
+    plutil -replace CFBundleIdentifier -string local.pado.keys.dev "$bundle/Contents/Info.plist"
+    plutil -replace CFBundleName -string PadoDev "$bundle/Contents/Info.plist"
+fi
 cp Resources/* "$bundle/Contents/Resources/"
 clang -target "$target" -std=c11 -Wall -Wextra -Werror -O3 -c Core/Mixer.c -o .build/Mixer.o
 swiftc "${swift_flags[@]}" "${flags[@]}" App/*.swift .build/Mixer.o -o .build/Pado

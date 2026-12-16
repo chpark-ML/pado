@@ -35,6 +35,7 @@ static void load(PadoMixer *m,unsigned b) {
     for(size_t off=4;off<(size_t)n;) {
         unsigned len;
         memcpy(&len,data+off+4,4);
+        if (data[off]==49) assert(len<=48*(data[off+1]?25:36));
         assert(pado_note(m,b,data[off],data[off+1],1,.6f,0));
         pado_render(m,l,r,16384);
         assert(!memcmp(l,r,sizeof(l)) && energy(l,480)>.00001f);

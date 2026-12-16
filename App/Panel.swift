@@ -70,7 +70,7 @@ struct Panel: View {
         if model.blocked { return "이 앱에서 자동 음소거 중" }
         if model.global { return "모든 앱에서 재생 중" }
         if model.settings && !model.prefs.everywhere { return "Pado 안에서만 재생 중" }
-        return model.prefs.everywhere ? "입력 모니터링 확인" : "다른 앱에서도 듣기"
+        return model.prefs.everywhere ? "입력 모니터링 허용하기" : "백그라운드에서 재생"
     }
 
     var body: some View {
@@ -184,7 +184,7 @@ struct Panel: View {
     private var settings: some View {
         VStack(alignment:.leading,spacing:17) {
             VStack(alignment:.leading,spacing:12) {
-                option("다른 앱에서도 듣기",Binding(get:{model.prefs.everywhere},set:{ value in
+                option("백그라운드에서 재생",Binding(get:{model.prefs.everywhere},set:{ value in
                     if value { model.connect() } else { model.prefs.everywhere = false }
                 }))
                 Text("입력 모니터링을 허용하면 다른 앱에서도 소리가 납니다. 키 위치만 사용하며 입력 내용을 저장하거나 전송하지 않습니다.")
