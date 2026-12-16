@@ -21,34 +21,39 @@ func verifyBluetoothOutput() throws {
     let saved = try JSONDecoder().decode(Controls.self, from: defaults.data(forKey: "controls.v1")!)
     precondition(saved.bluetoothOnly == true && !saved.everywhere)
 
-    route = OutputDevice(id: device.id, transport: kAudioDeviceTransportTypeBluetooth)
+    route = OutputDevice(id: device.id, transport: kAudioDeviceTransportTypeBluetooth, name: "Headphones")
     studio.update()
     precondition(!studio.waitingForBluetooth && studio.audioRunning)
     studio.demo()
     precondition(studio.playing)
-    route = OutputDevice(id: device.id, transport: kAudioDeviceTransportTypeBuiltIn)
+    route = OutputDevice(id: device.id, transport: kAudioDeviceTransportTypeBuiltIn, name: "Mac speakers")
     studio.update()
     precondition(studio.waitingForBluetooth && !studio.audioRunning && !studio.playing)
-    precondition(studio.prefs.enabled && !studio.global)
+    precondition(studio.prefs.enabled && !studio.global && studio.output?.name == "Mac speakers")
 
-    route = OutputDevice(id: device.id, transport: kAudioDeviceTransportTypeBluetoothLE)
+    route = OutputDevice(id: device.id, transport: kAudioDeviceTransportTypeBluetoothLE, name: "Earbuds")
     studio.update()
     precondition(studio.audioRunning && !studio.waitingForBluetooth && !studio.playing)
-    route = OutputDevice(id: device.id, transport: kAudioDeviceTransportTypeUSB)
+    route = OutputDevice(id: device.id, transport: kAudioDeviceTransportTypeUSB, name: "USB DAC")
     studio.update()
     precondition(studio.waitingForBluetooth && !studio.audioRunning)
     studio.prefs.enabled = false
-    route = OutputDevice(id: device.id, transport: kAudioDeviceTransportTypeBluetooth)
+    route = OutputDevice(id: device.id, transport: kAudioDeviceTransportTypeBluetooth, name: "Headphones")
     studio.update()
-    precondition(!studio.audioRunning && !studio.prefs.enabled)
+    precondition(!studio.audioRunning && !studio.prefs.enabled && studio.output?.name == "Headphones")
     route = nil
     studio.prefs.enabled = true
     precondition(studio.waitingForBluetooth && !studio.audioRunning)
     studio.prefs.bluetoothOnly = false
     precondition(studio.audioRunning && !studio.waitingForBluetooth)
+    precondition(studio.output == nil)
+    route = OutputDevice(id: device.id, transport: kAudioDeviceTransportTypeUSB, name: "External speaker")
+    studio.update()
+    precondition(studio.output?.name == "External speaker" && studio.audioRunning)
     route = device
     studio.prefs.bluetoothOnly = true
     precondition(studio.audioRunning == device.isBluetooth)
+    precondition(studio.output?.name?.isEmpty == false)
     print("Actual default output classified as Bluetooth: \(device.isBluetooth)")
     studio.show(false)
     precondition(!studio.audioRunning)

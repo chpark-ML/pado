@@ -1,4 +1,5 @@
 import AppKit
+import CoreAudio
 import SwiftUI
 
 @MainActor func exportArt() throws {
@@ -6,7 +7,11 @@ import SwiftUI
     let renderer = ImageRenderer(content:IconArt())
     let icon = NSBitmapImageRep(cgImage:renderer.cgImage!)
     try icon.representation(using:.png,properties:[:])!.write(to:output.appendingPathComponent("Icon.png"))
-    let model = Studio()
+    // Use a sample route so exported screenshots never include a personal device name.
+    let model = Studio(currentOutput: {
+        OutputDevice(id: 0, transport: kAudioDeviceTransportTypeBluetooth, name: "AirPods Pro")
+    })
+    model.global = true
     let view = NSHostingView(rootView:Panel(model:model))
     view.appearance = NSAppearance(named:.darkAqua)
     let rect = NSRect(x:0,y:0,width:368,height:628)

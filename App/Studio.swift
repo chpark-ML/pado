@@ -28,6 +28,7 @@ final class Studio: ObservableObject {
     }
     @Published var global = false
     @Published private(set) var waitingForBluetooth = false
+    @Published private(set) var output: OutputDevice?
     @Published var playing = false
     @Published var pulse = false
     @Published var problem: String?
@@ -56,6 +57,7 @@ final class Studio: ObservableObject {
     init(defaults: UserDefaults = .standard, currentOutput: @escaping () -> OutputDevice? = OutputDevice.current) {
         self.defaults = defaults
         self.currentOutput = currentOutput
+        output = currentOutput()
         if let data = defaults.data(forKey: "controls.v1"),
            let saved = try? JSONDecoder().decode(Controls.self, from: data) {
             prefs = saved
@@ -86,12 +88,13 @@ final class Studio: ObservableObject {
 
     func update() {
         let restricted = prefs.enabled && prefs.bluetoothOnly == true
-        if restricted && outputMonitor == nil {
+        let observeOutput = visible || restricted
+        if observeOutput && outputMonitor == nil {
             outputMonitor = OutputDevice.Monitor { [weak self] in self?.update() }
-        } else if !restricted {
+        } else if !observeOutput {
             outputMonitor = nil
         }
-        let output = restricted ? currentOutput() : nil
+        if observeOutput { output = currentOutput() }
         waitingForBluetooth = restricted && output?.isBluetooth != true
         let canPlay = prefs.enabled && !waitingForBluetooth
         if !canPlay { stopPreview() }
@@ -101,7 +104,7 @@ final class Studio: ObservableObject {
         let shouldRun = canPlay && (visible || permitted)
         if shouldRun {
             do {
-                try audio?.start(on: output?.id)
+                try audio?.start(on: restricted ? output?.id : nil)
                 if audio != nil { problem = nil }
             } catch { problem = "오디오 출력을 확인해 주세요." }
         } else if audio?.running == true || waitingForBluetooth {
@@ -112,8 +115,9 @@ final class Studio: ObservableObject {
         global = input.global
         // macOS can grant permission while the popover is closed. Retry until
         // the event tap and audio route are both ready, without prompting again.
-        let retryOutput = restricted && (output == nil || outputMonitor?.registered != true ||
-                                         (shouldRun && audio?.running == false))
+        let retryOutput = (observeOutput && (output == nil || outputMonitor?.registered != true)) ||
+            (visible && output?.name == nil) ||
+            (restricted && shouldRun && audio?.running == false)
         if retryOutput || waitingForInput {
             if retry == nil {
                 retry = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in

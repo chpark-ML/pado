@@ -83,14 +83,13 @@ struct Panel: View {
         if !model.prefs.enabled { return "타건음 일시 정지" }
         if model.waitingForBluetooth { return "블루투스 출력 대기 중" }
         if model.global { return "모든 앱에서 재생 중" }
-        if model.settings && !model.prefs.everywhere { return "Pado 안에서만 재생 중" }
-        return model.prefs.everywhere ? "입력 모니터링 허용하기" : "백그라운드에서 재생"
+        return model.waitingForInput ? "입력 모니터링 허용하기" : "Pado 안에서만 재생 중"
     }
 
     var body: some View {
         VStack(spacing:0) {
             header
-            if model.settings { settings.frame(height:510) } else { instrument }
+            if model.settings { settings.frame(height:500) } else { instrument }
             Spacer(minLength:0)
             Divider().overlay(.white.opacity(0.04))
             footer
@@ -116,15 +115,6 @@ struct Panel: View {
                 Text("Pado").font(.system(size:20,weight:.bold,design:.rounded))
             }
             Spacer()
-            if !model.settings {
-                Button {
-                    model.settings = true
-                    model.stopPreview()
-                } label: {
-                    Image(systemName:"gearshape").font(.system(size:16,weight:.medium))
-                        .foregroundStyle(Color.quiet).frame(width:28,height:28)
-                }.help("설정").accessibilityLabel("설정")
-            }
             Toggle("타건음",isOn:$model.prefs.enabled).labelsHidden().toggleStyle(.switch)
                 .controlSize(.small).help("타건음 켜기 또는 끄기")
         }.frame(height:57)
@@ -253,23 +243,63 @@ struct Panel: View {
         }.font(.system(size:13,weight:.medium)).toggleStyle(.switch).controlSize(.small)
     }
 
-    private var footer: some View {
-        HStack {
-            Button {
-                if !model.prefs.enabled { model.prefs.enabled = true }
-                else if model.waitingForInput { model.connect() }
-                else { model.settings.toggle() }
-            } label: {
-                HStack(spacing:8) {
-                    Circle().fill(model.global ? accent : Color.quiet).frame(width:6,height:6)
-                    Text(status).font(.system(size:12,weight:.medium))
-                    Image(systemName:"chevron.right").font(.system(size:9,weight:.bold))
-                }.foregroundStyle(model.global ? accent : .quiet).frame(height:34)
+    private var statusLabel: some View {
+        HStack(spacing:7) {
+            Circle().fill(model.global ? accent : Color.quiet)
+                .frame(width:6,height:6).frame(width:14)
+            Text(status).lineLimit(1)
+            if !model.prefs.enabled || model.waitingForInput {
+                Image(systemName:"chevron.right").font(.system(size:9,weight:.bold))
             }
-            Spacer()
-            Button { NSApp.terminate(nil) } label: {
-                Image(systemName:"power").foregroundStyle(Color.quiet).frame(width:26,height:28)
-            }.help("Pado 종료").accessibilityLabel("Pado 종료")
-        }.frame(height:48)
+        }.font(.system(size:12,weight:.semibold))
+            .foregroundStyle(model.global ? accent : .white)
+    }
+
+    private var outputLabel: some View {
+        let name = model.output?.name ?? "출력 장치 확인 중"
+        return HStack(spacing:7) {
+            Image(systemName:model.output?.isBluetooth == true ? "headphones" : "speaker.wave.2.fill")
+                .font(.system(size:11)).frame(width:14)
+                .accessibilityHidden(true)
+            Text("Mac 출력 · \(name)").lineLimit(1).truncationMode(.middle)
+        }
+        .font(.system(size:11,weight:.medium))
+        .foregroundStyle(Color.quiet)
+        .help("Mac 출력 · \(name)")
+    }
+
+    private func footerButton(_ title: String, symbol: String, active: Bool = false,
+                              action: @escaping () -> Void) -> some View {
+        Button(action:action) {
+            VStack(spacing:4) {
+                Image(systemName:symbol).font(.system(size:15,weight:.medium)).frame(height:17)
+                Text(title).font(.system(size:11,weight:.medium))
+            }
+            .frame(width:44,height:44)
+            .foregroundStyle(active ? accent : Color.quiet)
+            .background(active ? accent.opacity(0.1) : .clear, in:RoundedRectangle(cornerRadius:10))
+        }.accessibilityLabel(title)
+    }
+
+    private var footer: some View {
+        HStack(spacing:6) {
+            VStack(alignment:.leading,spacing:5) {
+                if !model.prefs.enabled || model.waitingForInput {
+                    Button {
+                        if !model.prefs.enabled { model.prefs.enabled = true }
+                        else { model.connect() }
+                    } label: { statusLabel }
+                } else { statusLabel }
+                outputLabel
+            }
+            .frame(maxWidth:.infinity,alignment:.leading)
+            Divider().frame(height:28)
+            footerButton("설정",symbol:"gearshape",active:model.settings) {
+                model.stopPreview()
+                model.settings.toggle()
+            }.help(model.settings ? "타건음으로 돌아가기" : "설정")
+            footerButton("종료",symbol:"power") { NSApp.terminate(nil) }
+                .help("Pado 종료").accessibilityLabel("Pado 종료")
+        }.frame(height:66)
     }
 }
