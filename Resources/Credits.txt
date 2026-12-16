@@ -3,7 +3,7 @@ Copyright (c) Hai Nguyen, CC BY 4.0
 https://creativecommons.org/licenses/by/4.0/
 https://github.com/hainguyents13/mechvibes/tree/f36dceaf3143cbcbf26835f76aaa18e665667397/soundpacks/keyboard
 
-Pado adapts the built-in recordings. Samples were downmixed, trimmed,
+Pado adapts these eight recordings. Samples were downmixed, trimmed,
 filtered, faded, normalized and resampled to 48 kHz. Playback varies
 pitch, amplitude and stereo position. Spacebar samples are shortened
 and filtered to reduce resonance. See Mechvibes-LICENSE.txt.
@@ -17,9 +17,7 @@ Bubble  ·  cherrymx-black-abs (shorter decay)
 Hush    ·  cherrymx-red-abs (filtered, damped quiet variation)
 Coral   ·  cherrymx-brown-abs (shorter decay)
 
-These variations layer the recordings above with short synthesized
-resonances, low-pass filtering, envelopes and gain adjustments.
-Marble  ·  Walnut + Pebble
-Silk    ·  Velvet + Pebble
-Cedar   ·  Walnut + Velvet
-Onyx    ·  Pebble + Walnut
+Aqua, Step, Powder and UFO are separate recordings. The Mechvibes
+license above does not cover these four presets. Individual keystrokes
+were trimmed, faded, level-matched and resampled to 48 kHz. Softer hits
+are used for release sounds.

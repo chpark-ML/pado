@@ -27,7 +27,8 @@ inline void load(Panel &panel) {
         bool mouseScroll = device != 1 && read(L"MouseScroll", 0, 1);
         bool padClick = device != 2 && read(L"PadClick", 0, 1);
         bool padScroll = device != 2 && read(L"PadScroll", 0, 1);
-        int mouseVolume = read(L"MouseVolume", 40, 100), padVolume = read(L"PadVolume", 40, 100);
+        int mouseVolume = read(L"MouseVolume", PADO_DEFAULT_POINTER_PERCENT, 100);
+        int padVolume = read(L"PadVolume", PADO_DEFAULT_POINTER_PERCENT, 100);
         inputs.click.enabled = mouseClick || padClick;
         inputs.scroll.enabled = mouseScroll || padScroll;
         inputs.click.volume = !mouseClick && (padClick || device == 1) ? padVolume : mouseVolume;

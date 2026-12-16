@@ -4,8 +4,8 @@
     if (-not [Environment]::Is64BitOperatingSystem -or [Environment]::OSVersion.Version.Major -lt 10) {
         throw 'Pado requires 64-bit Windows 10 or newer.'
     }
-    $url = 'https://github.com/chpark-ML/pado/releases/download/v1.5.0/Pado-Windows-x64.zip'
-    $digest = '30425ea60f803e30bb17691565130ae633ac4643a3af688bba54054ef42b0e35'
+    $url = 'https://github.com/chpark-ML/pado/releases/download/v1.6.0/Pado-Windows-x64.zip'
+    $digest = '58d6c216519e1ef75f4561047f45a49814b70ad568467060c6560da2e9e5453c'
     $root = Join-Path $env:LOCALAPPDATA 'Programs'
     $app = Join-Path $root 'Pado'
     $exe = Join-Path $app 'Pado.exe'
@@ -28,7 +28,7 @@
         }
         Expand-Archive -LiteralPath $zip -DestinationPath $new
         if (!(Test-Path -LiteralPath (Join-Path $new 'Pado.exe') -PathType Leaf)) { throw 'Missing Pado.exe' }
-        Set-Content -LiteralPath (Join-Path $new '.pado-install') -Value '1.5.0'
+        Set-Content -LiteralPath (Join-Path $new '.pado-install') -Value '1.6.0'
         if (Test-Path -LiteralPath $app) { Move-Item -LiteralPath $app -Destination $old }
         try { Move-Item -LiteralPath $new -Destination $app }
         catch {
@@ -41,7 +41,7 @@
         $shortcut.TargetPath = $exe
         $shortcut.WorkingDirectory = $app
         $shortcut.Save()
-        Write-Output "Installed Pado 1.5.0 at $app"
+        Write-Output "Installed Pado 1.6.0 at $app"
         if ($env:PADO_NO_LAUNCH -ne '1') { Start-Process -FilePath $exe }
     } finally {
         if (!(Test-Path -LiteralPath $old)) { Remove-Item -LiteralPath $tmp -Force -Recurse }

@@ -310,7 +310,8 @@ struct Panel: View {
                                 RoundedRectangle(cornerRadius: 12)
                                     .strokeBorder(
                                         selected ? highlight.opacity(0.8) : Color.white.opacity(0.04)))
-                    }.accessibilityLabel(title + " " + name).accessibilityHint("선택하고 3초간 미리 듣기")
+                    }.accessibilityLabel(title + " " + name)
+                        .accessibilityHint(scroll ? "선택하고 3초간 미리 듣기" : "선택하고 클릭 세 번 미리 듣기")
                         .accessibilityAddTraits(selected ? .isSelected : [])
                 }
             }

@@ -3,13 +3,13 @@ import AppKit
 struct PointerLevels: Codable, Equatable {
     var tone = Int(PADO_DEFAULT_POINTER_TONE)
     var enabled = true
-    var volume = Double(PADO_DEFAULT_SCROLL_PERCENT) / 100
+    var volume = Double(PADO_DEFAULT_POINTER_PERCENT) / 100
     var pitch = 0.0
 }
 
 struct InputSounds: Codable, Equatable {
     var keyboard = true
-    var click = PointerLevels(volume: Double(PADO_DEFAULT_CLICK_PERCENT) / 100)
+    var click = PointerLevels()
     var scroll = PointerLevels()
 
     init() {}
