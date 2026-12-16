@@ -23,6 +23,12 @@ void pado_destroy(PadoMixer *m);
 // One producer on the main thread. No sample data changes during playback.
 bool pado_note(PadoMixer *m, unsigned bank, unsigned key, bool up, float rate, float gain,
                float width);
+// Pointer gain is independent of the keyboard. Scroll distance is in points
+// (or wheel steps). Use a monotonic clock in milliseconds for burst limiting.
+typedef enum { PadoPress, PadoRelease, PadoScroll } PadoAction;
+bool pado_pointer(PadoMixer *m, bool trackpad, PadoAction action, bool right, float volume,
+                  float distance, uint64_t time_ms);
+
 // One consumer on the audio thread, 48 kHz non-interleaved stereo.
 void pado_render(PadoMixer *m, float *left, float *right, unsigned frames);
 

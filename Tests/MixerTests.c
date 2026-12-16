@@ -187,6 +187,78 @@ static void demo(PadoMixer *m) {
     fclose(out);
 }
 
+static void pointerTests(PadoMixer *m) {
+    pado_reset(m);
+    assert(!pado_pointer(m, false, PadoPress, false, 0, 0, 0));
+    assert(!pado_pointer(m, true, PadoPress, false, NAN, 0, 0));
+    assert(!pado_pointer(m, false, PadoScroll, false, .5f, 0, 0));
+    assert(!pado_pointer(m, true, PadoScroll, false, .5f, INFINITY, 0));
+    assert(!pado_pointer(m, false, (PadoAction)99, false, .5f, 1, 0));
+    for (int touch = 0; touch < 2; touch++) {
+        for (int right = 0; right < 2; right++) {
+            float down = 0;
+            for (int up = 0; up < 2; up++) {
+                PadoAction a = up ? PadoRelease : PadoPress;
+                assert(pado_pointer(m, touch, a, right, .5f, 0, 1));
+                pado_render(m, l, r, 16384);
+                float half = energy(l, 16384);
+                assert(half > .01f && (half < energy(r, 16384)) == right);
+                if (up)
+                    assert(half < down);
+                else
+                    down = half;
+                assert(pado_pointer(m, touch, a, right, 1, 0, 1));
+                pado_render(m, l, r, 16384);
+                assert(fabsf(energy(l, 16384) - 4 * half) < .001f);
+            }
+        }
+        assert(pado_pointer(m, touch, PadoScroll, false, 1, 2, 10));
+        assert(!pado_pointer(m, touch, PadoScroll, false, 1, 2, 12));
+        pado_render(m, l, r, 16384);
+        float slow = energy(l, 16384);
+        assert(slow > .01f && !memcmp(l, r, sizeof(l)));
+        assert(pado_pointer(m, touch, PadoScroll, false, 1, 40, 50));
+        pado_render(m, l, r, 16384);
+        if (touch) assert(energy(l, 16384) > 3 * slow);
+        assert(energy(l + 4096, 12288) == 0);
+    }
+    pado_reset(m);
+    assert(pado_pointer(m, true, PadoScroll, false, 1, 40, 0));
+    assert(pado_pointer(m, false, PadoScroll, false, 1, 1, 0));
+    assert(pado_note(m, 0, 0, false, 1, .5f, 0));
+    pado_reset(m);
+    pado_render(m, l, r, 1024);
+    assert(energy(l, 1024) == 0);
+    puts("Pointer clicks, release gain, stereo, scroll speed, throttling and reset passed");
+}
+
+// Four one-second examples: pad clicks, glide, mouse clicks, wheel.
+static void pointerDemo(PadoMixer *m) {
+    FILE *out = fopen(".build/Pointer-demo.wav", "wb");
+    assert(out);
+    wav_header(out, 4000 * 48 * 4);
+    for (int ms = 0; ms < 4000; ms += 10) {
+        int t = ms % 1000;
+        if (ms < 1000 || (ms >= 2000 && ms < 3000)) {
+            if (t == 100 || t == 520 || t == 200 || t == 650) {
+                PadoAction a = (t == 100 || t == 520) ? PadoPress : PadoRelease;
+                assert(pado_pointer(m, ms < 1000, a, t > 500, .8f, 0, ms));
+            }
+        } else if (ms < 2000 && t >= 90 && t < 870 && t % 30 == 0) {
+            float speed = 2 + 26 * sinf((t - 90) / 780.f * 3.14159265f);
+            assert(pado_pointer(m, true, PadoScroll, false, .8f, speed, ms));
+        } else if (ms >= 3000 && t >= 100 && t < 850 && t % 100 == 0) {
+            assert(pado_pointer(m, false, PadoScroll, false, .8f, 1, ms));
+        }
+        pado_render(m, l, r, 480);
+        for (int i = 0; i < 480; i++) {
+            int16_t pair[] = {(int16_t)(32767 * l[i]), (int16_t)(32767 * r[i])};
+            assert(fwrite(pair, 2, 2, out) == 2);
+        }
+    }
+    fclose(out);
+}
+
 int main(void) {
     presets();
     PadoMixer *m = pado_create();
@@ -220,6 +292,8 @@ int main(void) {
     pado_render(m, l, r, 16384);
     assert(energy(l, 16384) == 0 && energy(r, 16384) == 0);
     strike(m);
+    pointerTests(m);
+    pointerDemo(m);
     demo(m);
     pado_destroy(m);
     puts("Mixer tests passed");

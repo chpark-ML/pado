@@ -91,11 +91,12 @@ struct Panel: View {
     }
     private var status: String {
         if let problem = model.problem { return problem }
-        if !model.prefs.enabled { return "타건음 일시 정지" }
+        if !model.prefs.enabled { return "소리 일시 정지" }
         if model.waitingForBluetooth { return "블루투스 출력 대기 중" }
+        if model.prefs.inputs.eventMask == 0 { return "입력 소리 모두 꺼짐" }
         if model.global { return "모든 앱에서 재생 중" }
         if model.waitingForInput {
-            return model.hasInputAccess ? "키보드 연결 확인" : "입력 모니터링 설정"
+            return model.hasInputAccess ? "입력 연결 확인" : "입력 모니터링 설정"
         }
         return "Pado 안에서만 재생 중"
     }
@@ -106,6 +107,7 @@ struct Panel: View {
             switch model.page {
             case .instrument: instrument
             case .settings: settings.frame(height: 500)
+            case .sounds: inputSounds.frame(height: 500)
             case .input: InputSetup(model: model).frame(height: 500)
             }
             Spacer(minLength: 0)
@@ -125,19 +127,22 @@ struct Panel: View {
         HStack(spacing: 10) {
             if model.page != .instrument {
                 Button {
-                    model.page = .instrument
+                    model.page = model.page == .sounds ? .settings : .instrument
                 } label: {
-                    Label(model.page == .settings ? "설정" : "키보드 연결", systemImage: "chevron.left").font(
+                    Label(
+                        model.page == .sounds ? "입력별 소리" : model.page == .settings ? "설정" : "입력 연결",
+                        systemImage: "chevron.left"
+                    ).font(
                         .system(size: 15, weight: .semibold))
-                }.help("타건음으로 돌아가기")
+                }.help(model.page == .sounds ? "설정으로 돌아가기" : "타건음으로 돌아가기")
             } else {
                 WaveMark().stroke(accent, style: StrokeStyle(lineWidth: 2.4, lineCap: .round))
                     .frame(width: 21, height: 18)
                 Text(InputAccess.appName).font(.system(size: 20, weight: .bold, design: .rounded))
             }
             Spacer()
-            Toggle("타건음", isOn: $model.prefs.enabled).labelsHidden().toggleStyle(.switch)
-                .controlSize(.small).help("타건음 켜기 또는 끄기")
+            Toggle("전체 소리", isOn: $model.prefs.enabled).labelsHidden().toggleStyle(.switch)
+                .controlSize(.small).help("전체 소리 켜기 또는 끄기")
         }.frame(height: 57)
     }
 
@@ -242,15 +247,73 @@ struct Panel: View {
         }
     }
 
+    private func pointerCard(
+        _ name: String, symbol: String, pad: Bool, levels: Binding<PointerLevels>
+    ) -> some View {
+        VStack(spacing: 10) {
+            HStack {
+                Label(name, systemImage: symbol).font(.system(size: 15, weight: .semibold))
+                Spacer()
+            }.foregroundStyle(accent)
+            ForEach([false, true], id: \.self) { scroll in
+                let title = scroll ? (pad ? "두 손가락 스크롤" : "휠 스크롤") : "클릭과 버튼 뗌"
+                HStack(spacing: 10) {
+                    Button {
+                        model.previewPointer(trackpad: pad, scroll: scroll)
+                    } label: {
+                        Image(systemName: "play.fill").font(.system(size: 10))
+                            .frame(width: 24, height: 24).background(.white.opacity(0.1), in: Circle())
+                    }.help(name + " " + title + " 미리 듣기")
+                        .accessibilityLabel(name + " " + title + " 미리 듣기")
+                        .disabled(!model.prefs.enabled || model.waitingForBluetooth)
+                    option(title, scroll ? levels.scroll : levels.clicks)
+                }
+            }
+            Dial(symbol: "speaker.wave.2.fill", title: "음량", color: accent, value: levels.volume) {
+                model.previewPointer(
+                    trackpad: pad, scroll: !levels.wrappedValue.clicks && levels.wrappedValue.scroll)
+            }
+        }.padding(14).background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 14))
+    }
+
+    private var inputSounds: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            option("키보드 타건음", $model.prefs.inputs.keyboard)
+            pointerCard(
+                "트랙패드", symbol: "rectangle.and.hand.point.up.left", pad: true,
+                levels: $model.prefs.inputs.trackpad)
+            pointerCard("마우스", symbol: "computermouse", pad: false, levels: $model.prefs.inputs.mouse)
+            Picker("입력 장치 구분", selection: $model.prefs.inputs.device) {
+                Text("자동").tag(InputSounds.Device.automatic)
+                Text("트랙패드").tag(InputSounds.Device.trackpad)
+                Text("마우스").tag(InputSounds.Device.mouse)
+            }.pickerStyle(.segmented)
+            Text("자동 구분이 맞지 않으면 모든 클릭과 스크롤에 적용할 장치를 직접 선택하세요.")
+                .font(.system(size: 12)).foregroundStyle(Color.quiet)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+        }.font(.system(size: 13, weight: .medium)).toggleStyle(.switch).controlSize(.small)
+    }
+
     private var settings: some View {
         VStack(alignment: .leading, spacing: 13) {
+            Button {
+                model.page = .sounds
+            } label: {
+                HStack {
+                    Label("입력별 소리", systemImage: "slider.horizontal.3").foregroundStyle(accent)
+                    Spacer()
+                    Text("키보드 · 트랙패드 · 마우스").font(.system(size: 12)).foregroundStyle(Color.quiet)
+                    Image(systemName: "chevron.right")
+                }.padding(14).background(accent.opacity(0.09), in: RoundedRectangle(cornerRadius: 14))
+            }
             VStack(alignment: .leading, spacing: 12) {
                 option(
                     "백그라운드에서 재생",
                     Binding(
                         get: { model.prefs.everywhere },
                         set: model.setBackground))
-                Text("입력 모니터링을 허용하면 다른 앱에서도 소리가 납니다. 키 위치만 사용하며 입력 내용을 저장하거나 전송하지 않습니다.")
+                Text("입력 모니터링을 허용하면 다른 앱에서도 소리가 납니다. 키와 클릭, 스크롤을 감지하며 입력을 저장하거나 전송하지 않습니다.")
                     .font(.system(size: 12)).foregroundStyle(Color.quiet).fixedSize(
                         horizontal: false, vertical: true)
                 if model.waitingForInput {
@@ -262,7 +325,7 @@ struct Panel: View {
                     "블루투스 출력에서만 재생",
                     Binding(
                         get: { model.prefs.bluetoothOnly == true }, set: { model.prefs.bluetoothOnly = $0 }))
-                Text("Mac의 소리 출력이 블루투스 기기에서 다른 장치로 바뀌면 타건음을 멈추고, 블루투스로 돌아오면 다시 재생합니다.")
+                Text("Mac의 소리 출력이 블루투스 기기에서 다른 장치로 바뀌면 소리를 멈추고, 블루투스로 돌아오면 다시 재생합니다.")
                     .font(.system(size: 12)).foregroundStyle(Color.quiet).fixedSize(
                         horizontal: false, vertical: true)
             }
@@ -345,7 +408,8 @@ struct Panel: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Divider().frame(height: 28)
-            footerButton("설정", symbol: "gearshape", active: model.page == .settings) {
+            footerButton("설정", symbol: "gearshape", active: model.page == .settings || model.page == .sounds)
+            {
                 model.stopPreview()
                 model.page = model.page == .settings ? .instrument : .settings
             }.help(model.page == .settings ? "타건음으로 돌아가기" : "설정")

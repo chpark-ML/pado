@@ -8,6 +8,7 @@ final class Studio: ObservableObject {
             prefs.save(to: defaults)
             if prefs.enabled != oldValue.enabled || prefs.everywhere != oldValue.everywhere
                 || prefs.bluetoothOnly != oldValue.bluetoothOnly
+                || prefs.inputs.eventMask != oldValue.inputs.eventMask
             {
                 update()
             }
@@ -19,8 +20,10 @@ final class Studio: ObservableObject {
     @Published var playing = false
     @Published var pulse = false
     @Published var problem: String?
-    enum Page { case instrument, settings, input }
-    @Published var page = Page.instrument
+    enum Page { case instrument, settings, sounds, input }
+    @Published var page = Page.instrument {
+        didSet { if page != .sounds { pointerPreview?.cancel() } }
+    }
     @Published private(set) var hasInputAccess = false
     @Published private(set) var resettingAccess = false
     @Published private(set) var accessError: String?
@@ -35,12 +38,14 @@ final class Studio: ObservableObject {
     private let input = Input()
     private var visible = false
     private var preview: Task<Void, Never>?
+    private var pointerPreview: Task<Void, Never>?
     private var tapReturn: DispatchWorkItem?
     private var bounce: DispatchWorkItem?
     var onStatus: (() -> Void)?
     var sound: Preset { prefs.sound }
     var waitingForInput: Bool {
-        prefs.enabled && prefs.everywhere && !global && !waitingForBluetooth && problem == nil
+        prefs.enabled && prefs.inputs.eventMask != 0 && prefs.everywhere && !global && !waitingForBluetooth
+            && problem == nil
     }
 
     #if DEVELOPMENT
@@ -67,6 +72,12 @@ final class Studio: ObservableObject {
             guard let self, self.prefs.enabled, self.global || self.visible else { return }
             self.hit(code, up)
         }
+        input.onPointer = { [weak self] event in
+            guard let self, self.global || self.visible, self.prefs.enabled,
+                !self.waitingForBluetooth, let route = self.prefs.inputs.route(event)
+            else { return }
+            self.audio?.pointer(event, trackpad: route.trackpad, volume: route.volume)
+        }
         input.listenLocally()
     }
 
@@ -77,7 +88,7 @@ final class Studio: ObservableObject {
     func show(_ value: Bool) {
         visible = value
         if !visible {
-            if page == .settings { page = .instrument }
+            if page == .settings || page == .sounds { page = .instrument }
             stopPreview()
         }
         update()
@@ -97,7 +108,8 @@ final class Studio: ObservableObject {
         if !canPlay { stopPreview() }
         // Keep swallowing local letter keys to prevent the system alert while muted.
         input.auditioning = visible && prefs.enabled
-        hasInputAccess = prefs.everywhere && access.granted()
+        input.requestedMask = prefs.inputs.eventMask
+        hasInputAccess = prefs.everywhere && input.requestedMask != 0 && access.granted()
         let shouldRun = canPlay && (visible || hasInputAccess)
         if shouldRun {
             do {
@@ -202,6 +214,26 @@ final class Studio: ObservableObject {
         }
     }
 
+    func previewPointer(trackpad: Bool, scroll: Bool) {
+        guard prefs.enabled, !waitingForBluetooth else { return }
+        pointerPreview?.cancel()
+        pointerPreview = Task { @MainActor [weak self] in
+            let steps = scroll ? (trackpad ? 12 : 4) : 2
+            let interval = scroll && trackpad ? 32 : 90
+            for step in 0..<steps {
+                guard let self, !Task.isCancelled, self.prefs.enabled, !self.waitingForBluetooth else {
+                    return
+                }
+                let levels = trackpad ? self.prefs.inputs.trackpad : self.prefs.inputs.mouse
+                let action = scroll ? PadoScroll : (step == 0 ? PadoPress : PadoRelease)
+                let distance = 5 + 22 * sin(Float.pi * Float(step) / Float(steps))
+                let event = PointerEvent(action: action, touch: trackpad, distance: distance)
+                self.audio?.pointer(event, trackpad: trackpad, volume: levels.volume)
+                try? await Task.sleep(for: .milliseconds(interval))
+            }
+        }
+    }
+
     func tap() {
         guard prefs.enabled, !waitingForBluetooth else { return }
         let key = UInt32(PADO_PREVIEW_KEY)
@@ -220,6 +252,7 @@ final class Studio: ObservableObject {
     }
 
     func stopPreview() {
+        pointerPreview?.cancel()
         tapReturn?.cancel()
         preview?.cancel()
         preview = nil

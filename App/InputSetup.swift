@@ -11,12 +11,12 @@ struct InputSetup: View {
             Spacer(minLength: 0)
             Keycap(sound: model.sound, size: 74)
                 .accessibilityHidden(true)
-            Text(granted ? "키보드에 연결하는 중" : "다른 앱에서도 타건음 듣기")
+            Text(granted ? "입력 장치에 연결하는 중" : "다른 앱에서도 소리 듣기")
                 .font(.system(size: 21, weight: .bold)).padding(.top, 14)
             Text(
                 granted
                     ? "입력 모니터링은 허용되어 있습니다. 자동으로 다시 연결하고 있어요. 계속 기다리는 경우 Pado를 종료한 뒤 다시 여세요."
-                    : "타건음을 내려면 키를 누르고 떼는 순간을 감지해야 해요.\n입력 내용은 저장하거나 전송하지 않습니다."
+                    : "켜 둔 키보드, 클릭, 스크롤 입력에 맞춰 소리를 내요.\n입력 내용은 저장하거나 전송하지 않습니다."
             )
             .font(.system(size: 13)).lineSpacing(3).foregroundStyle(Color.quiet)
             .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)

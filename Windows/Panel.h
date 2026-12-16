@@ -9,6 +9,7 @@
 #include "../Core/Presets.h"
 #include "Layout.h"
 #include "Text.h"
+#include "InputSounds.h"
 
 constexpr wchar_t windowName[] = L"Pado";
 
@@ -27,6 +28,7 @@ inline void fromLevels(PadoLevels levels, int (&slider)[4]) {
 }
 
 struct Panel {
+    InputSounds inputs;
     bool enabled = true, background = true;
     int bank = PADO_DEFAULT_PRESET;
     int levels[4];
@@ -183,8 +185,10 @@ inline void draw(Graphics &g, const Panel &p) {
     }
     Pen rule(rgb(0x333541), 1);
     g.DrawLine(&rule, left, footerRule, right, footerRule);
-    const wchar_t *status = !p.enabled      ? L"일시 정지"
-                            : !p.listening  ? L"키보드 연결 실패"
+    const wchar_t *status = !p.enabled ? L"일시 정지"
+                            : !p.inputs.keyboard && !p.inputs.wantsPointer()
+                                ? L"입력 소리 모두 꺼짐"
+                            : !p.listening  ? L"입력 연결 실패"
                             : !p.audioReady ? L"오디오 연결 중"
                             : p.background  ? L"백그라운드에서 재생 중"
                                             : L"Pado 창에서만 재생";

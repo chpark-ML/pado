@@ -8,7 +8,7 @@ clang++ -std=c++17 -Wall -Wextra -Werror Tests/WindowsTests.cpp -o .build/Window
 .build/WindowsTests
 # No fused multiply-add, so the demo renders the same bytes on Apple silicon and Intel.
 clang -std=c11 -O2 -ffp-contract=off -Wall -Wextra -Werror -fsanitize=address,undefined \
-    Core/Mixer.c Core/Presets.c Tests/MixerTests.c -o .build/MixerTests
+    Core/*.c Tests/MixerTests.c -o .build/MixerTests
 .build/MixerTests
 if [[ "${1:-}" == "--update-demo" ]]; then
     cp .build/Pado-demo.wav Pado-demo.wav

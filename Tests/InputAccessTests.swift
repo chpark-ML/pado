@@ -78,6 +78,10 @@ import Foundation
     }
     precondition(model.global && !model.waitingForInput && model.page == .instrument)
     precondition(requests == 2 && resets == 2 && opened == 2)
+    model.prefs.inputs.keyboard = false
+    precondition(!model.global && !model.waitingForInput)
+    model.prefs.inputs.trackpad.scroll = true
+    precondition(model.global && requests == 2 && resets == 2)
     model.prefs.enabled = false
     model.showInputSetup()
     precondition(!model.global && model.page == .instrument && !model.waitingForInput)

@@ -107,17 +107,42 @@ final class Audio {
                 }
                 precondition(energy[0] > energy[1] && energy[1] > 0.01)
             }
-            print("Offline stereo render passed")
+            for pad in [true, false] {
+                for action in [PadoPress, PadoRelease, PadoScroll] {
+                    pointer(
+                        PointerEvent(action: action, touch: pad, distance: 24), trackpad: pad, volume: 0.4)
+                    var energy = 0.0
+                    for _ in 0..<5 {
+                        let status = try engine.renderOffline(1024, to: buffer)
+                        precondition(status == .success)
+                        for i in 0..<Int(buffer.frameLength) {
+                            let value = Double(buffer.floatChannelData![0][i])
+                            energy += value * value
+                        }
+                    }
+                    precondition(energy > 0.001)
+                }
+            }
+            print("Offline keyboard and pointer stereo render passed")
         }
     #endif
     func stop() {
         engine.stop()
         pado_reset(bank.pointer)
     }
+    private var canPlay: Bool {
+        running && (pinnedDevice == nil || pinnedDevice == engine.outputNode.auAudioUnit.deviceID)
+    }
+
+    func pointer(_ event: PointerEvent, trackpad: Bool, volume: Double) {
+        guard canPlay else { return }
+        pado_pointer(
+            bank.pointer, trackpad, event.action, event.right, Float(volume),
+            event.distance, DispatchTime.now().uptimeNanoseconds / 1_000_000)
+    }
+
     func play(_ preset: Preset, key: UInt32, up: Bool, levels: PadoLevels) {
-        guard running, pinnedDevice == nil || pinnedDevice == engine.outputNode.auAudioUnit.deviceID else {
-            return
-        }
+        guard canPlay else { return }
         pado_strike(
             bank.pointer, UInt32(preset.id), key, up, levels, Float.random(in: -1...1),
             Float.random(in: 0...1))

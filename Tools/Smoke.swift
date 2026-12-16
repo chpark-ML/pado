@@ -14,6 +14,10 @@ func runSmokeTest() throws {
     let keys = try JSONSerialization.jsonObject(with: JSONEncoder().encode(saved)) as! [String: Any]
     precondition(keys["modifiers"] == nil && keys["builtIn"] == nil && keys["mutedApps"] == nil)
     precondition(saved.bluetoothOnly == nil)
+    precondition(
+        saved.inputs == InputSounds() && saved.inputs.keyboard && !saved.inputs.mouse.clicks
+            && !saved.inputs.mouse.scroll && !saved.inputs.trackpad.clicks && !saved.inputs.trackpad.scroll)
+    try verifyPointerInput()
     print("Hush default and legacy settings passed")
     try verifyBluetoothOutput()
     let engine = try Audio(at: Bundle.main.resourceURL!)

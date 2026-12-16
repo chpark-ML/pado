@@ -57,9 +57,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         } else if studio.waitingForBluetooth {
             message = "블루투스 출력 대기 중"
         } else if waiting {
-            message = studio.hasInputAccess ? "키보드 연결 확인" : "입력 모니터링 설정"
+            message = studio.hasInputAccess ? "입력 연결 확인" : "입력 모니터링 설정"
         } else {
-            message = "우클릭으로 타건음 켜기/끄기"
+            message = "우클릭으로 전체 소리 켜기/끄기"
         }
         item.button?.toolTip = InputAccess.appName + " · " + message
     }

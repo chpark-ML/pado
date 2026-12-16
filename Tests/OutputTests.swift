@@ -16,8 +16,12 @@ func verifyBluetoothOutput() throws {
     studio.prefs.everywhere = false
     studio.show(true)
     precondition(studio.waitingForBluetooth && !studio.audioRunning)
+    studio.prefs.inputs.mouse.clicks = true
+    studio.prefs.inputs.trackpad.scroll = true
+    studio.previewPointer(trackpad: true, scroll: true)
+    studio.previewPointer(trackpad: false, scroll: false)
     studio.demo()
-    precondition(!studio.playing)
+    precondition(!studio.audioRunning && !studio.playing)
     let saved = try JSONDecoder().decode(
         Preferences.self, from: defaults.data(forKey: DefaultsKey.preferences)!)
     precondition(saved.bluetoothOnly == true && !saved.everywhere)

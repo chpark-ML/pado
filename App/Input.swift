@@ -4,6 +4,9 @@ import Carbon
 // The monitor runs on the main run loop. Never translate key positions into text.
 final class Input {
     var onKey: ((UInt32, Bool) -> Void)?
+    var onPointer: ((PointerEvent) -> Void)?
+    var requestedMask = InputSounds().eventMask
+    private var installedMask: CGEventMask = 0
     var auditioning = false
     private var tap: CFMachPort?
     private var source: CFRunLoopSource?
@@ -16,10 +19,15 @@ final class Input {
 
     func listenLocally() {
         guard local == nil else { return }
-        local = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .keyUp, .flagsChanged]) {
+        local = NSEvent.addLocalMonitorForEvents(matching: [
+            .keyDown, .keyUp, .flagsChanged, .leftMouseDown, .leftMouseUp, .rightMouseDown,
+            .rightMouseUp, .scrollWheel,
+        ]) {
             [weak self] event in
             guard let self, NSApp.isActive, self.auditioning else { return event }
-            if !self.global, let cg = event.cgEvent { self.receive(cg, type: cg.type) }
+            if !self.global, let cg = event.cgEvent, self.requestedMask & (1 << cg.type.rawValue) != 0 {
+                self.receive(cg, type: cg.type)
+            }
             // The popover has no text fields. Keep navigation and shortcuts,
             // but avoid the system alert sound when auditioning letter keys.
             if event.type == .keyDown, !event.modifierFlags.contains(.command),
@@ -37,9 +45,14 @@ final class Input {
             if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
             return
         }
-        guard !IsSecureEventInputEnabled(), e.getIntegerValueField(.keyboardEventAutorepeat) == 0 else {
+        guard !IsSecureEventInputEnabled() else { return }
+        if type != .keyDown && type != .keyUp && type != .flagsChanged {
+            if let native = NSEvent(cgEvent: e), let event = PointerEvent.read(native) {
+                onPointer?(event)
+            }
             return
         }
+        guard e.getIntegerValueField(.keyboardEventAutorepeat) == 0 else { return }
         let code = UInt32(truncatingIfNeeded: e.getIntegerValueField(.keyboardEventKeycode))
         if type == .flagsChanged {
             guard let mask = Self.masks[code] else { return }
@@ -50,20 +63,19 @@ final class Input {
     }
 
     func setGlobal(_ enabled: Bool) {
-        if enabled && global { return }
+        if enabled && global && installedMask == requestedMask { return }
         if tap != nil {
             if let source { CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes) }
             if let tap { CFMachPortInvalidate(tap) }
             source = nil
             tap = nil
         }
-        guard enabled, CGPreflightListenEventAccess() else { return }
-        let types: [CGEventType] = [.keyDown, .keyUp, .flagsChanged]
-        let mask = types.reduce(CGEventMask(0)) { $0 | (1 << $1.rawValue) }
+        guard enabled, requestedMask != 0, CGPreflightListenEventAccess() else { return }
+        installedMask = requestedMask
         guard
             let port = CGEvent.tapCreate(
                 tap: .cgSessionEventTap, place: .headInsertEventTap,
-                options: .listenOnly, eventsOfInterest: mask,
+                options: .listenOnly, eventsOfInterest: installedMask,
                 callback: { _, type, event, context in
                     if let context {
                         Unmanaged<Input>.fromOpaque(context).takeUnretainedValue().receive(event, type: type)

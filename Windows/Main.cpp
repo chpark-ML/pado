@@ -22,7 +22,7 @@ keys::Held held;
 NOTIFYICONDATAW tray{};
 float scale = 1;
 int drag = -1, step = 0;
-bool registered = false;
+bool registered = false, pointerRegistered = false;
 
 void paint(HWND hwnd) {
     InvalidateRect(hwnd, nullptr, FALSE);
@@ -34,19 +34,24 @@ void cancelDemo(HWND hwnd) {
 }
 void updateInput(HWND hwnd, bool wanted) {
     held.clear();
-    if (wanted) {
-        RAWINPUTDEVICE device{1, 6, panel.background ? DWORD(RIDEV_INPUTSINK) : 0UL, hwnd};
-        registered = RegisterRawInputDevices(&device, 1, sizeof(device)) != FALSE;
-        if (!registered) {
-            RAWINPUTDEVICE remove{1, 6, RIDEV_REMOVE, nullptr};
-            RegisterRawInputDevices(&remove, 1, sizeof(remove));
+    auto configure = [&](USHORT usage, bool enable, bool &active) {
+        if (enable) {
+            RAWINPUTDEVICE device{1, usage, panel.background ? DWORD(RIDEV_INPUTSINK) : 0UL, hwnd};
+            if (RegisterRawInputDevices(&device, 1, sizeof(device))) {
+                active = true;
+                return;
+            }
         }
-    } else if (registered) {
-        RAWINPUTDEVICE remove{1, 6, RIDEV_REMOVE, nullptr};
-        RegisterRawInputDevices(&remove, 1, sizeof(remove));
-        registered = false;
-    }
-    panel.listening = registered;
+        if (active) {
+            RAWINPUTDEVICE remove{1, usage, RIDEV_REMOVE, nullptr};
+            RegisterRawInputDevices(&remove, 1, sizeof(remove));
+            active = false;
+        }
+    };
+    configure(6, wanted && panel.inputs.keyboard, registered);
+    configure(2, wanted && panel.inputs.wantsPointer(), pointerRegistered);
+    panel.listening = (registered || pointerRegistered) && (!panel.inputs.keyboard || registered) &&
+                      (!panel.inputs.wantsPointer() || pointerRegistered);
 }
 void sync(HWND hwnd) {
     if (!panel.enabled) cancelDemo(hwnd);
@@ -72,14 +77,16 @@ void play(HWND hwnd, int key, bool up) {
         paint(hwnd);
     }
 }
-void keyboard(HWND hwnd, HRAWINPUT handle) {
-    if (!panel.enabled || !registered || (!panel.background && GetForegroundWindow() != hwnd))
-        return;
+void rawInput(HWND hwnd, HRAWINPUT handle) {
+    if (!panel.enabled || (!panel.background && GetForegroundWindow() != hwnd)) return;
     RAWINPUT raw{};
     UINT size = sizeof(raw);
-    if (GetRawInputData(handle, RID_INPUT, &raw, &size, sizeof(RAWINPUTHEADER)) == UINT(-1) ||
-        raw.header.dwType != RIM_TYPEKEYBOARD)
+    if (GetRawInputData(handle, RID_INPUT, &raw, &size, sizeof(RAWINPUTHEADER)) == UINT(-1)) return;
+    if (raw.header.dwType == RIM_TYPEMOUSE && pointerRegistered && audio.ready) {
+        panel.inputs.play(audio.mixer, raw, GetTickCount64());
         return;
+    }
+    if (raw.header.dwType != RIM_TYPEKEYBOARD || !registered) return;
     const auto &k = raw.data.keyboard;
     if (k.VKey == 255 || (k.Flags & RI_KEY_E1)) return;
     bool up = (k.Flags & RI_KEY_BREAK) != 0;
@@ -144,7 +151,8 @@ void menu(HWND hwnd) {
         AppendMenuW(popup, MF_STRING | (enabled ? MF_CHECKED : MF_UNCHECKED), id, name);
     };
     AppendMenuW(popup, MF_STRING, OpenPanel, L"Pado 열기");
-    check(ToggleSound, L"타건음 켜기", panel.enabled);
+    check(ToggleSound, L"전체 소리 켜기", panel.enabled);
+    AppendMenuW(popup, MF_POPUP, reinterpret_cast<UINT_PTR>(panel.inputs.menu()), L"입력별 소리");
     check(ToggleBackground, L"백그라운드에서 재생", panel.background);
     AppendMenuW(popup, MF_STRING, ResetSound, L"소리 설정 초기화");
     AppendMenuW(popup, MF_SEPARATOR, 0, nullptr);
@@ -162,12 +170,14 @@ void menu(HWND hwnd) {
     case ToggleSound: toggle(hwnd); return;
     case ToggleBackground: panel.background = !panel.background; break;
     case ResetSound:
+        panel.inputs = InputSounds{};
         panel.bank = PADO_DEFAULT_PRESET;
         fromLevels(pado_default_levels(), panel.levels);
         break;
     case About:
         MessageBoxW(hwnd,
-                    L"백그라운드 재생 시 다른 앱에서도 키 위치에 따라 소리를 냅니다. "
+                    L"백그라운드 재생 시 다른 앱에서도 선택한 키보드, 클릭, 스크롤 입력에 맞춰 "
+                    L"소리를 냅니다. "
                     L"입력 내용을 저장하거나 전송하지 않습니다.\n\n"
                     L"Keyboard sounds from Mechvibes (https://mechvibes.com)\n"
                     L"© Hai Nguyen, CC BY 4.0\nhttps://creativecommons.org/licenses/by/4.0/\n"
@@ -175,7 +185,9 @@ void menu(HWND hwnd) {
                     L"Pado", MB_OK);
         return;
     case Quit: DestroyWindow(hwnd); return;
-    default: return;
+    default:
+        if (!panel.inputs.apply(choice)) return;
+        break;
     }
     sync(hwnd);
     settings::save(panel);
@@ -260,7 +272,7 @@ LRESULT CALLBACK procedure(HWND hwnd, UINT msg, WPARAM w, LPARAM l) {
         if (l == WM_RBUTTONUP) menu(hwnd);
         return 0;
     case WM_INPUT:
-        keyboard(hwnd, reinterpret_cast<HRAWINPUT>(l));
+        rawInput(hwnd, reinterpret_cast<HRAWINPUT>(l));
         break; // DefWindowProc releases foreground raw input
     case WM_KILLFOCUS:
         if (!panel.background) held.clear();
@@ -342,20 +354,55 @@ int smoke() {
     HWND hidden = CreateWindowExW(0, L"STATIC", L"", WS_POPUP, 0, 0, 1, 1, nullptr, nullptr,
                                   GetModuleHandleW(nullptr), nullptr);
     if (!hidden) return 8;
-    updateInput(hidden, panel.enabled && (panel.background || IsWindowVisible(hidden)));
-    RAWINPUTDEVICE list[8]{};
-    UINT count = 8;
-    UINT n = GetRegisteredRawInputDevices(list, &count, sizeof(*list));
-    bool sink = false;
-    if (n != UINT(-1))
-        for (UINT i = 0; i < n; i++)
-            if (list[i].hwndTarget == hidden && list[i].usUsage == 6 &&
-                (list[i].dwFlags & RIDEV_INPUTSINK))
-                sink = true;
+    auto sink = [&](USHORT usage) {
+        RAWINPUTDEVICE list[8]{};
+        UINT count = 8;
+        UINT n = GetRegisteredRawInputDevices(list, &count, sizeof(*list));
+        if (n != UINT(-1))
+            for (UINT i = 0; i < n; i++)
+                if (list[i].hwndTarget == hidden && list[i].usUsage == usage &&
+                    (list[i].dwFlags & RIDEV_INPUTSINK))
+                    return true;
+        return false;
+    };
+    updateInput(hidden, true);
+    bool defaults = sink(6) && !sink(2);
+    panel.inputs.apply(InputSounds::MouseClick);
+    updateInput(hidden, true);
+    bool both = sink(6) && sink(2);
+    panel.inputs.apply(InputSounds::Keyboard);
+    updateInput(hidden, true);
+    bool pointerOnly = !sink(6) && sink(2);
     updateInput(hidden, false);
+    bool stopped = !sink(6) && !sink(2);
     DestroyWindow(hidden);
-    if (!sink || registered) return 9;
+    if (!defaults || !both || !pointerOnly || !stopped || registered || pointerRegistered) return 9;
+
     float l[2048], r[2048];
+    RAWINPUT raw{};
+    raw.header.dwType = RIM_TYPEMOUSE;
+    raw.header.hDevice = reinterpret_cast<HANDLE>(1);
+    auto audible = [&](USHORT flags) {
+        pado_reset(audio.mixer);
+        raw.data.mouse.usButtonFlags = flags;
+        panel.inputs.play(audio.mixer, raw, 100);
+        pado_render(audio.mixer, l, r, 2048);
+        for (auto v : l)
+            if (v != 0) return true;
+        return false;
+    };
+    if (audible(0) || !audible(RI_MOUSE_LEFT_BUTTON_DOWN) || !audible(RI_MOUSE_RIGHT_BUTTON_UP))
+        return 10;
+    raw.data.mouse.usButtonData = static_cast<USHORT>(-WHEEL_DELTA);
+    if (audible(RI_MOUSE_WHEEL)) return 11;
+    panel.inputs.apply(InputSounds::PadScroll);
+    raw.header.hDevice = nullptr;
+    if (audible(RI_MOUSE_LEFT_BUTTON_DOWN) || !audible(RI_MOUSE_HWHEEL)) return 12;
+    panel.inputs.apply(InputSounds::SelectDevice + InputSounds::Mouse);
+    if (audible(RI_MOUSE_WHEEL) || !audible(RI_MOUSE_RIGHT_BUTTON_DOWN)) return 13;
+    panel.inputs.apply(InputSounds::MouseVolume);
+    if (audible(RI_MOUSE_RIGHT_BUTTON_DOWN)) return 14;
+    panel.inputs = InputSounds{};
     for (unsigned b = 0; b < PADO_BANK_COUNT; b++) {
         pado_reset(audio.mixer);
         if (!pado_note(audio.mixer, b, 0, false, 1, .4f, .8f)) return 2;
