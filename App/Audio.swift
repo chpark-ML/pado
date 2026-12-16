@@ -34,15 +34,16 @@ private final class SampleBank {
 }
 
 final class Audio {
-    private let engine = AVAudioEngine()
+    private var engine = AVAudioEngine()
+    private var pinnedDevice: AudioDeviceID?
     private let bank: SampleBank
     private let source: AVAudioSourceNode
+    private let format = AVAudioFormat(standardFormatWithSampleRate: 48000, channels: 2)!
     var running: Bool { engine.isRunning }
 
     init(at root: URL) throws {
         let samples = try SampleBank(at: root)
         bank = samples
-        let format = AVAudioFormat(standardFormatWithSampleRate: 48000, channels: 2)!
         // The source retains the bank for the entire lifetime of the render block.
         source = AVAudioSourceNode(format: format) { [samples] _, _, count, list in
             let buffers = UnsafeMutableAudioBufferListPointer(list)
@@ -52,6 +53,9 @@ final class Audio {
                         r.assumingMemoryBound(to: Float.self), count)
             return noErr
         }
+        connect()
+    }
+    private func connect() {
         engine.attach(source)
         engine.connect(source, to: engine.mainMixerNode, format: format)
         NotificationCenter.default.addObserver(self, selector: #selector(changed),
@@ -61,7 +65,25 @@ final class Audio {
     @objc private func changed() {
         DispatchQueue.main.async { [weak self] in self?.onChange?() }
     }
-    func start() throws {
+    func start(on device: AudioDeviceID? = nil) throws {
+        // Pin the output before starting so a default-device change cannot
+        // redirect playing notes to the speakers while the main queue catches up.
+        if let device {
+            let unit = engine.outputNode.auAudioUnit
+            if pinnedDevice != device || unit.deviceID != device {
+                stop()
+                try unit.setDeviceID(device)
+                pinnedDevice = device
+            }
+        } else if pinnedDevice != nil {
+            // A fresh output unit follows the system default again.
+            stop()
+            NotificationCenter.default.removeObserver(self, name: .AVAudioEngineConfigurationChange, object: engine)
+            engine.detach(source)
+            engine = AVAudioEngine()
+            pinnedDevice = nil
+            connect()
+        }
         if !engine.isRunning {
             engine.prepare()
             try engine.start()
@@ -70,7 +92,6 @@ final class Audio {
     #if DEVELOPMENT
     // Render the real AVAudioSourceNode graph without playing anything out loud.
     func verifyOffline() throws {
-        let format = AVAudioFormat(standardFormatWithSampleRate:48000, channels:2)!
         try engine.enableManualRenderingMode(.offline, format:format, maximumFrameCount:1024)
         defer { stop(); engine.disableManualRenderingMode() }
         try start()
@@ -98,7 +119,7 @@ final class Audio {
         pado_reset(bank.pointer)
     }
     func play(_ sound: Switch, key: UInt32, up: Bool, gain: Double, pitch: Double, width: Double) {
-        guard running else { return }
+        guard running, pinnedDevice == nil || pinnedDevice == engine.outputNode.auAudioUnit.deviceID else { return }
         let jitter = Float.random(in: -0.019...0.019)
         let rate = sound.tuning * Float(pow(2, pitch / 12)) * (1 + jitter)
         let level = Float(gain) * Float.random(in: 0.90...1.0)
