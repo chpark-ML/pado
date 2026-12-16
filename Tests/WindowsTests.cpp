@@ -30,8 +30,9 @@ static void keyPositions() {
     puts("All 100 positions, E0, repeat and reset passed");
 }
 
-// The click regions as they were hard-coded in Main.cpp before Layout.h existed.
-static layout::Hit original(int x, int y) {
+// The click regions exactly as Main.cpp hard-coded them before Layout.h existed. This
+// pins the move to Layout.h; when the layout changes on purpose, delete this comparison.
+static layout::Hit hardCodedBeforeLayout(int x, int y) {
     using layout::Target;
     if (y < 54) {
         if (x >= 327) return {Target::Hide};
@@ -51,7 +52,7 @@ static layout::Hit original(int x, int y) {
 static void clickRegions() {
     for (int y = 0; y < layout::height; y++)
         for (int x = 0; x < layout::width; x++) {
-            layout::Hit now = layout::hitTest(x, y), before = original(x, y);
+            layout::Hit now = layout::hitTest(x, y), before = hardCodedBeforeLayout(x, y);
             assert(now.target == before.target && now.index == before.index);
         }
     puts("Every panel pixel hits the same control as before");

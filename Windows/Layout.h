@@ -4,14 +4,17 @@
 // Panel geometry in 96-DPI pixels, shared by drawing (Panel.h) and clicks (Main.cpp).
 namespace layout {
 constexpr int width = 384, height = 662, left = 18, right = 366;
-constexpr int headerBottom = 54, settingsLeft = 204, switchLeft = 265, hideLeft = 327;
+// Header controls are drawn at *X and take clicks from *Left to the next control.
+constexpr int headerBottom = 54;
+constexpr int settingsLeft = 204, settingsX = 210, switchLeft = 265, switchX = 274;
+constexpr int hideLeft = 327, hideX = 342;
 constexpr int heroTop = 57, heroBottom = 253;
 constexpr int gridTop = 267, columns = 4, tileWidth = 81, tileHeight = 74;
 constexpr int tileStepX = 89, tileStepY = 82;
 constexpr int gridRows = (PADO_BANK_COUNT + columns - 1) / columns;
 constexpr int gridBottom = gridTop + (gridRows - 1) * tileStepY + tileHeight;
 constexpr int sliders = 4, trackLeft = 125, trackRight = 305, firstRow = 454, rowHeight = 37;
-constexpr int footerRule = 597, footerTop = 602, quitLeft = 300;
+constexpr int footerRule = 597, footerTop = 602, quitLeft = 300, quitX = 302;
 
 enum class Target { None, Drag, Settings, Switch, Hide, Demo, Preset, Slider, Status, Quit };
 struct Hit {

@@ -122,12 +122,13 @@ inline void draw(Graphics &g, const Panel &p) {
     const Theme &t = theme(p.bank);
     mark(g, 31, 29, 21, t.accent);
     text(g, L"Pado", 49, 10, 92, 36, 21, white, true);
-    text(g, L"설정", 210, 10, 50, 36, 13, gray, true, StringAlignmentCenter);
-    box(g, 274, 19, 38, 20, 10, p.enabled ? t.accent : 0x515462, p.enabled ? t.accent : 0x515462);
+    text(g, L"설정", settingsX, 10, 50, 36, 13, gray, true, StringAlignmentCenter);
+    box(g, switchX, 19, 38, 20, 10, p.enabled ? t.accent : 0x515462,
+        p.enabled ? t.accent : 0x515462);
     SolidBrush whiteBrush(rgb(white)), tint(rgb(t.accent)), dark(rgb(0x17181d));
-    g.FillEllipse(p.enabled ? &dark : &whiteBrush, p.enabled ? 294 : 277, 22, 14, 14);
+    g.FillEllipse(p.enabled ? &dark : &whiteBrush, switchX + (p.enabled ? 20 : 3), 22, 14, 14);
     Pen line(rgb(gray), 1.6f);
-    g.DrawLine(&line, 342, 29, 356, 29); // hide to tray
+    g.DrawLine(&line, hideX, 29, hideX + 14, 29); // hide to tray
     box(g, left, heroTop, right - left, heroBottom - heroTop, 17, 0x252932, 0x13151b, 0x343942);
     for (int i = 0; i < 24; i++) {
         float v = i / 23.f;
@@ -156,9 +157,10 @@ inline void draw(Graphics &g, const Panel &p) {
         DWORD bg = selected ? 0x2c3138 : 0x202129;
         box(g, x, y, tileWidth, tileHeight, 12, bg, bg, selected ? t.accent : 0x2b2d34);
         cap(g, i, x + 40, y + 18, 25, true);
-        text(g, theme(i).name.c_str(), x, y + 32, 81, 19, 12, white, true, StringAlignmentCenter);
-        text(g, theme(i).character.c_str(), x, y + 50, 81, 17, 11, selected ? t.accent : gray,
-             false, StringAlignmentCenter);
+        text(g, theme(i).name.c_str(), x, y + 32, tileWidth, 19, 12, white, true,
+             StringAlignmentCenter);
+        text(g, theme(i).character.c_str(), x, y + 50, tileWidth, 17, 11,
+             selected ? t.accent : gray, false, StringAlignmentCenter);
     }
     const wchar_t *labels[] = {L"음량", L"음높이", L"키 뗄 때", L"좌우 폭"};
     for (int i = 0; i < sliders; i++) {
@@ -188,7 +190,7 @@ inline void draw(Graphics &g, const Panel &p) {
                                             : L"Pado 창에서만 재생";
     g.FillEllipse(p.enabled && p.listening && p.audioReady ? &tint : &whiteBrush, 21, 626, 7, 7);
     text(g, status, 37, 611, 230, 36, 13, gray);
-    text(g, L"종료", 302, 612, 60, 34, 13, gray, false, StringAlignmentCenter);
+    text(g, L"종료", quitX, 612, 60, 34, 13, gray, false, StringAlignmentCenter);
     if (p.focus >= 0) {
         Pen ring(rgb(t.accent), 1.5f);
         if (p.focus < sliders)
