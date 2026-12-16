@@ -26,18 +26,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             studio.prefs.enabled = true
         }
         studio.update()
-        if studio.prefs.everywhere && studio.prefs.enabled && !CGPreflightListenEventAccess()
-            && (!UserDefaults.standard.bool(forKey: DefaultsKey.askedForBackground)
-                || LaunchOption.background.isSet)
-        {
-            UserDefaults.standard.set(true, forKey: DefaultsKey.askedForBackground)
-            CGRequestListenEventAccess()
-        }
+        if LaunchOption.background.isSet { studio.connect() }
         wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
         ) { [weak self] _ in self?.studio.update() }
         if !UserDefaults.standard.bool(forKey: DefaultsKey.didShow) || LaunchOption.show.isSet {
             UserDefaults.standard.set(true, forKey: DefaultsKey.didShow)
+            studio.showInputSetup()
             DispatchQueue.main.async { [weak self] in self?.show() }
         }
     }
@@ -45,7 +40,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private func drawStatus() {
         let waiting = studio.waitingForInput
         let name =
-            waiting
+            (waiting || studio.problem != nil)
             ? "exclamationmark.triangle"
             : (studio.prefs.enabled && !studio.waitingForBluetooth ? "keyboard" : "speaker.slash")
         if LaunchOption.reportStatus.isSet && lastStatus != name {
@@ -56,9 +51,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         let icon = NSImage(systemSymbolName: name, accessibilityDescription: "Pado")
         icon?.isTemplate = true
         item.button?.image = icon
-        item.button?.toolTip =
-            studio.waitingForBluetooth
-            ? "Pado · 블루투스 출력 대기 중" : (waiting ? "Pado · 입력 모니터링 권한을 확인하세요" : "Pado · 우클릭으로 타건음 켜기/끄기")
+        let message: String
+        if let problem = studio.problem {
+            message = problem
+        } else if studio.waitingForBluetooth {
+            message = "블루투스 출력 대기 중"
+        } else if waiting {
+            message = studio.hasInputAccess ? "키보드 연결 확인" : "입력 모니터링 설정"
+        } else {
+            message = "우클릭으로 타건음 켜기/끄기"
+        }
+        item.button?.toolTip = "Pado · " + message
     }
     @objc private func toggle() {
         if NSApp.currentEvent?.type == .rightMouseUp {

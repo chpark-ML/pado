@@ -9,7 +9,12 @@ app.setActivationPolicy(.accessory)
     }
     if LaunchOption.smoke.isSet {
         try runSmokeTest()
-        exit(0)
+        Task { @MainActor in
+            await verifyInputAccess()
+            exit(0)
+        }
+        RunLoop.main.run()
+        exit(1)
     }
 #endif
 let delegate = AppDelegate()
