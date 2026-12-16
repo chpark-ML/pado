@@ -10,9 +10,10 @@ constexpr int settingsLeft = 140, settingsX = 140, switchLeft = 192, switchX = 2
 constexpr int hideLeft = 327, hideX = 342;
 constexpr int tabsTop = 56, tabsHeight = 38, tabWidth = (right - left) / 2;
 constexpr int heroTop = 106, heroBottom = 232;
-constexpr int pointerTop = 133, cardStep = 225, tonesTop = 40, volumeRow = 142;
+constexpr int mouseBottom = 192;
+constexpr int pointerTop = 198, cardStep = 201, tonesTop = 36, volumeRow = 130;
 inline int pointerRow(int index) {
-    return pointerTop + index / 2 * cardStep + volumeRow + (index % 2) * 36;
+    return pointerTop + index / 2 * cardStep + volumeRow + (index % 2) * 33;
 }
 constexpr int gridTop = 244, columns = 4, tileWidth = 81, tileHeight = 74, keyHeight = 58;
 constexpr int tileStepX = 89, tileStepY = 64;
@@ -31,6 +32,7 @@ enum class Target {
     Keyboard,
     Preset,
     Slider,
+    MousePicture,
     PointerSwitch,
     Tone,
     Status,
@@ -53,6 +55,7 @@ inline Hit hitTest(int x, int y, bool mouseTab) {
     if (!across) return {Target::None};
     if (y >= tabsTop && y < tabsTop + tabsHeight) return {Target::Tab, x < left + tabWidth ? 0 : 1};
     if (mouseTab) {
+        if (y >= heroTop && y < mouseBottom) return {Target::MousePicture};
         for (int i = 0; i < 2; ++i) {
             int dy = y - (pointerTop + i * cardStep);
             if (dy >= 0 && dy < 34) {

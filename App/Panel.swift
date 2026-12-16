@@ -271,7 +271,7 @@ struct Panel: View {
         let tone = levels.wrappedValue.tone
         let color = Color(rgb: pado_pointer_preset(UInt32(tone), scroll)!.pointee.accent)
         let preview = { model.previewPointer(scroll: scroll, brief: true) }
-        return VStack(spacing: 9) {
+        return VStack(spacing: 7) {
             HStack(spacing: 9) {
                 Label(title, systemImage: scroll ? "arrow.up.arrow.down" : "cursorarrow.click")
                     .font(.system(size: 15, weight: .semibold))
@@ -324,10 +324,29 @@ struct Panel: View {
     }
 
     private var pointerControls: some View {
-        VStack(spacing: 14) {
-            Text("마우스와 트랙패드에 같은 소리가 적용됩니다.")
-                .font(.system(size: 12)).foregroundStyle(Color.quiet).frame(
-                    maxWidth: .infinity, alignment: .leading)
+        let click = pado_pointer_preset(UInt32(model.prefs.inputs.click.tone), false)!.pointee
+        let scroll = pado_pointer_preset(UInt32(model.prefs.inputs.scroll.tone), true)!.pointee
+        return VStack(spacing: 10) {
+            HStack(spacing: 19) {
+                MouseIllustration(
+                    shell: Color(rgb: click.accent), wheel: Color(rgb: scroll.accent),
+                    pressed: model.pressedRight, tick: model.wheelTick)
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("마우스 · 트랙패드").font(.system(size: 17, weight: .semibold))
+                    HStack(spacing: 12) {
+                        Text("클릭  \(String(cString: click.name))").foregroundStyle(Color(rgb: click.accent))
+                        Text("스크롤  \(String(cString: scroll.name))").foregroundStyle(
+                            Color(rgb: scroll.accent))
+                    }.font(.system(size: 12, weight: .medium))
+                }
+                Spacer()
+            }
+            .padding(.horizontal, 25).frame(height: 84)
+            .background { SoundField(sound: sound) }
+            .clipShape(RoundedRectangle(cornerRadius: 17))
+            .overlay(RoundedRectangle(cornerRadius: 17).strokeBorder(.white.opacity(0.08)))
+            .contentShape(Rectangle())
+            .onTapGesture { model.previewPointer(scroll: false, brief: true) }
             pointerCard(scroll: false, levels: $model.prefs.inputs.click)
             Divider()
             pointerCard(scroll: true, levels: $model.prefs.inputs.scroll)

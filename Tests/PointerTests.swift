@@ -5,6 +5,7 @@ func verifyPointerInput() throws {
     let click = PointerEvent(action: PadoPress)
     let swipe = PointerEvent.scroll(phase: .changed, momentum: [], dx: -18, dy: 0)!
     let wheel = PointerEvent.scroll(phase: [], momentum: [], dx: 0, dy: 1)!
+    precondition(swipe.direction == -1 && wheel.direction == 1)
     precondition(swipe.distance == 18 && wheel.distance == 1)
     precondition(prefs.inputs.route(click)?.volume == 0.58 && prefs.inputs.route(swipe)?.volume == 0.40)
     precondition(prefs.inputs.click.tone == Int(PADO_SOFT) && prefs.inputs.scroll.tone == Int(PADO_SOFT))

@@ -34,6 +34,13 @@ struct Panel {
     int levels[4];
     bool pressed = false, audioReady = false, listening = false;
     int focus = -1;
+    int pressedButton = 0, wheelTick = 0;
+    void animatePointer(PadoAction action, bool right, int direction = 1) {
+        if (action == PadoScroll)
+            wheelTick = (wheelTick + direction + 4) % 4;
+        else
+            pressedButton = action == PadoPress ? (right ? 1 : -1) : 0;
+    }
     PointerLevels &pointer(int index) { return index ? inputs.scroll : inputs.click; }
     int &level(int index) {
         if (!mouseTab) return levels[index];
@@ -128,10 +135,44 @@ inline void toggleSwitch(Graphics &g, int x, int y, bool on, DWORD accent) {
     g.FillEllipse(&knob, x + (on ? 21 : 3), y + 3, 14, 14);
 }
 
+inline void mousePicture(Graphics &g, const Panel &p) {
+    using namespace layout;
+    const auto &click = *pado_pointer_preset(p.inputs.click.tone, false);
+    const auto &scroll = *pado_pointer_preset(p.inputs.scroll.tone, true);
+    box(g, left, heroTop, right - left, mouseBottom - heroTop, 17, 0x262d39, 0x15161b, 0x343942);
+    for (int i = 0; i < 16; ++i) {
+        Pen line(rgb(theme(p.bank).accent, 32), .8f);
+        g.DrawBezier(&line, 20, 147 + i * 2, 135, 64 + i * 3, 220, 223 - i, 364, 128 + i * 3);
+    }
+    auto state = g.Save();
+    g.TranslateTransform(66, 148);
+    g.RotateTransform(-11.f + 4 * p.pressedButton);
+    box(g, -20, -27, 40, 60, 20, click.accent, 0x42424b);
+    box(g, -20, -30, 40, 60, 20, click.accent, 0xfff7f3);
+    for (int side : {-1, 1}) {
+        bool down = p.pressedButton == side;
+        auto region = g.Save();
+        g.SetClip(Rect(side < 0 ? -20 : 1, -30, 19, 29));
+        box(g, -20, down ? -27 : -30, 40, 56, 20, down ? 0x777888 : white, click.accent);
+        g.Restore(region);
+    }
+    Pen seam(rgb(0x282935), 1.3f);
+    g.DrawLine(&seam, 0, -30, 0, -2);
+    box(g, -5, -21, 10, 20, 5, 0x17181d, 0x252737);
+    box(g, -3, -19, 6, 16, 3, scroll.accent, scroll.accent);
+    for (int y = -18 + p.wheelTick; y < -3; y += 4)
+        g.DrawLine(&seam, -3, y, 3, y);
+    mark(g, 0, 14, 15, 0x414351);
+    g.Restore(state);
+    text(g, L"마우스 · 트랙패드", 108, 123, 230, 28, 17, white, true);
+    text(g, (L"클릭  " + widen(click.name)).c_str(), 108, 151, 94, 22, 12, click.accent, true);
+    text(g, (L"스크롤  " + widen(scroll.name)).c_str(), 204, 151, 144, 22, 12, scroll.accent, true);
+}
+
 inline void drawPointer(Graphics &g, const Panel &p) {
     using namespace layout;
     SolidBrush dim(rgb(0x40424d)), knob(rgb(white));
-    text(g, L"마우스와 트랙패드에 같은 소리가 적용됩니다.", left, 100, 350, 26, 12, gray);
+    mousePicture(g, p);
     for (int i = 0; i < 2; i++) {
         const auto &levels = i ? p.inputs.scroll : p.inputs.click;
         int top = pointerTop + i * cardStep;

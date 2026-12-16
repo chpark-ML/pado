@@ -23,6 +23,8 @@ final class Studio: ObservableObject {
     @Published private(set) var output: OutputDevice?
     var playing: Bool { preview != nil }
     @Published var pulse = false
+    @Published private(set) var pressedRight: Bool?
+    @Published private(set) var wheelTick = 0
     @Published var problem: String?
     enum Tab { case keyboard, mouse }
     @Published var tab = Tab.keyboard {
@@ -89,7 +91,7 @@ final class Studio: ObservableObject {
             guard let self, self.pointerGlobal || self.visible, self.prefs.enabled,
                 !self.waitingForBluetooth, let route = self.prefs.inputs.route(event)
             else { return }
-            self.audio?.pointer(event, levels: route)
+            self.playPointer(event, levels: route)
         }
         input.listenLocally()
     }
@@ -231,6 +233,16 @@ final class Studio: ObservableObject {
         }
     }
 
+    private func playPointer(_ event: PointerEvent, levels: PointerLevels) {
+        audio?.pointer(event, levels: levels)
+        guard visible, page == .instrument, tab == .mouse else { return }
+        if event.action == PadoScroll {
+            wheelTick += event.direction
+        } else {
+            pressedRight = event.action == PadoPress ? event.right : nil
+        }
+    }
+
     func previewPointer(scroll: Bool, brief: Bool = false) {
         let levels = scroll ? prefs.inputs.scroll : prefs.inputs.click
         startPreview(pointer: levels, scroll: scroll, brief: brief)
@@ -244,6 +256,7 @@ final class Studio: ObservableObject {
     }
 
     func stopPreview() {
+        if pressedRight != nil { pressedRight = nil }
         preview?.cancel()
         preview = nil
     }
@@ -259,7 +272,7 @@ final class Studio: ObservableObject {
                 if let pointer {
                     step = pado_pointer_preview(index, scroll, UInt32(pointer.tone), brief)
                     let event = PointerEvent(action: step.action, distance: step.distance)
-                    self.audio?.pointer(event, levels: pointer)
+                    self.playPointer(event, levels: pointer)
                 } else {
                     step = pado_key_preview(index, brief)
                     self.hit(step.key, step.action == PadoRelease)

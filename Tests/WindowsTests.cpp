@@ -47,6 +47,8 @@ static void clickRegions() {
             }
         }
     }
+    assert(hitTest(60, 141, true).target == Target::MousePicture);
+    assert(pointerRow(3) + 16 < footerRule);
     assert(hitTest(330, 125, false).target == Target::Keyboard);
     assert(hitTest(327, 210, false).target == Target::None);
     for (int i = 0; i < 2; i++) {

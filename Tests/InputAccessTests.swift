@@ -25,10 +25,12 @@ import AppKit
     var events: [String] = []
     var pointerMask: NSEvent.EventTypeMask = []
     var pointerAvailable = true
+    weak var monitoredInput: Input?
     let access = InputAccess(
         granted: { granted },
         setMonitoring: { _, enabled in enabled && tapAvailable },
-        setPointerMonitoring: { _, mask in
+        setPointerMonitoring: { input, mask in
+            monitoredInput = input
             pointerMask = mask
             return !mask.isEmpty && pointerAvailable
         },
@@ -98,6 +100,27 @@ import AppKit
     }
     precondition(model.global && !model.waitingForInput && model.page == .instrument)
     precondition(requests == 2 && resets == 2 && opened == 2)
+    model.tab = .mouse
+    model.show(true)
+    model.prefs.inputs.click.volume = 0
+    model.prefs.inputs.scroll.volume = 0
+    model.prefs.inputs.click.enabled = true
+    model.prefs.inputs.scroll.enabled = true
+    monitoredInput?.onPointer?(PointerEvent(action: PadoPress, right: true))
+    precondition(model.pressedRight == true)
+    monitoredInput?.onPointer?(PointerEvent(action: PadoRelease, right: true))
+    precondition(model.pressedRight == nil)
+    monitoredInput?.onPointer?(PointerEvent(action: PadoScroll, distance: 4, direction: -1))
+    precondition(model.wheelTick == -1)
+    model.previewPointer(scroll: true)
+    for _ in 0..<20 where model.wheelTick == -1 {
+        try? await Task.sleep(nanoseconds: 5_000_000)
+    }
+    precondition(model.wheelTick >= 0 && model.playing)
+    model.show(false)
+    precondition(!model.playing)
+    model.prefs.inputs.click.enabled = false
+    model.prefs.inputs.scroll.enabled = false
     model.prefs.inputs.keyboard = false
     precondition(!model.global && !model.waitingForInput)
     model.prefs.inputs.scroll.enabled = true

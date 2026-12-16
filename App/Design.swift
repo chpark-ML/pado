@@ -156,3 +156,74 @@ struct IconArt: View {
         }.frame(width: 1024, height: 1024)
     }
 }
+
+// Interpolate the travel before wrapping the tread so the wheel never jumps backwards.
+private struct WheelTread: Shape {
+    var travel: CGFloat
+    var animatableData: CGFloat {
+        get { travel }
+        set { travel = newValue }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        let phase = travel.truncatingRemainder(dividingBy: 4)
+        for y in stride(from: phase - 4, through: rect.height + 4, by: 4) {
+            path.addRect(CGRect(x: 0, y: y, width: rect.width, height: 1))
+        }
+        return path
+    }
+}
+
+struct MouseIllustration: View {
+    let shell: Color
+    let wheel: Color
+    let pressed: Bool?
+    let tick: Int
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private func button(right: Bool) -> some View {
+        let down = !reduceMotion && pressed == right
+        return UnevenRoundedRectangle(
+            topLeadingRadius: right ? 1 : 20, bottomLeadingRadius: 3,
+            bottomTrailingRadius: 3, topTrailingRadius: right ? 20 : 1
+        )
+        .fill(
+            LinearGradient(
+                colors: [.white.opacity(down ? 0.15 : 0.8), shell],
+                startPoint: .top, endPoint: .bottom)
+        )
+        .brightness(down ? -0.22 : 0)
+        .offset(y: down ? 3 : 0)
+    }
+
+    var body: some View {
+        ZStack {
+            Capsule().fill(shell.opacity(0.55)).offset(y: 3)
+            Capsule().fill(
+                LinearGradient(
+                    colors: [.ink, shell, .white.opacity(0.85)],
+                    startPoint: .top, endPoint: .bottomTrailing))
+            HStack(spacing: 1.4) {
+                button(right: false)
+                button(right: true)
+            }.frame(height: 30).offset(y: -15)
+            Capsule().fill(Color.ink).frame(width: 10, height: 20)
+                .overlay {
+                    Capsule().fill(wheel).frame(width: 6, height: 15)
+                        .overlay {
+                            WheelTread(travel: reduceMotion ? 0 : CGFloat(tick))
+                                .fill(Color.ink.opacity(0.68))
+                        }.clipShape(Capsule())
+                }.offset(y: -11)
+            WaveMark().stroke(Color.ink.opacity(0.6), style: StrokeStyle(lineWidth: 1.4, lineCap: .round))
+                .frame(width: 14, height: 11).offset(y: 15)
+        }
+        .frame(width: 40, height: 60)
+        .rotationEffect(.degrees(-11 + (reduceMotion || pressed == nil ? 0 : pressed == true ? 4 : -4)))
+        .shadow(color: .black.opacity(0.32), radius: 4, y: 4)
+        .animation(.easeOut(duration: 0.07), value: pressed)
+        .animation(.linear(duration: 0.05), value: tick)
+        .accessibilityHidden(true)
+    }
+}

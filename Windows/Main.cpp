@@ -34,6 +34,10 @@ void paint(HWND hwnd) {
 void cancelPreview(HWND hwnd) {
     KillTimer(hwnd, Pattern);
     preview = Preview::None;
+    if (panel.pressedButton) {
+        panel.pressedButton = 0;
+        paint(hwnd);
+    }
     step = 0;
 }
 void updateInput(HWND hwnd, bool wanted) {
@@ -95,6 +99,18 @@ void rawInput(HWND hwnd, HRAWINPUT handle) {
                 mouse.usButtonFlags &= ~(RI_MOUSE_LEFT_BUTTON_DOWN | RI_MOUSE_LEFT_BUTTON_UP);
         }
         panel.inputs.play(audio.mixer, mouse, GetTickCount64());
+        const auto flags = mouse.usButtonFlags;
+        if (!flags || !panel.mouseTab || !IsWindowVisible(hwnd)) return;
+        if (panel.inputs.click.enabled) {
+            if (flags & (RI_MOUSE_LEFT_BUTTON_DOWN | RI_MOUSE_RIGHT_BUTTON_DOWN))
+                panel.animatePointer(PadoPress, flags & RI_MOUSE_RIGHT_BUTTON_DOWN);
+            if (flags & (RI_MOUSE_LEFT_BUTTON_UP | RI_MOUSE_RIGHT_BUTTON_UP))
+                panel.animatePointer(PadoRelease, false);
+        }
+        if (panel.inputs.scroll.enabled && (flags & (RI_MOUSE_WHEEL | RI_MOUSE_HWHEEL)))
+            panel.animatePointer(PadoScroll, false,
+                                 static_cast<SHORT>(mouse.usButtonData) < 0 ? -1 : 1);
+        paint(hwnd);
         return;
     }
     if (raw.header.dwType != RIM_TYPEKEYBOARD || !registered) return;
@@ -119,6 +135,8 @@ void pattern(HWND hwnd) {
         const auto &levels = panel.pointer(scroll);
         event = pado_pointer_preview(step++, scroll, levels.tone, briefPreview);
         levels.play(audio.mixer, event.action, false, event.distance, GetTickCount64());
+        panel.animatePointer(event.action, false);
+        paint(hwnd);
     }
     if (event.delay_ms)
         SetTimer(hwnd, Pattern, event.delay_ms, nullptr);
@@ -235,6 +253,7 @@ void click(HWND hwnd, int x, int y) {
         sync(hwnd);
         settings::save(panel);
         break;
+    case Target::MousePicture: startPreview(hwnd, Preview::Click, true); break;
     case Target::PointerSwitch: {
         auto &level = panel.pointer(hit.index);
         level.enabled = !level.enabled;
@@ -480,6 +499,13 @@ int smoke() {
     const CLSID png = {0x557cf406, 0x1a04, 0x11d3, {0x9a, 0x73, 0, 0, 0xf8, 0x1e, 0xf3, 0x2e}};
     if (image.Save(L".build\\Windows.png", &png, nullptr) != Gdiplus::Ok) return 4;
     panel.mouseTab = true;
+    panel.animatePointer(PadoPress, true);
+    if (panel.pressedButton != 1) return 17;
+    panel.animatePointer(PadoRelease, true);
+    panel.animatePointer(PadoScroll, false, -1);
+    if (panel.pressedButton || panel.wheelTick != 3) return 18;
+    panel.animatePointer(PadoScroll, false);
+    if (panel.wheelTick) return 19;
     {
         Gdiplus::Graphics g(&image);
         g.ScaleTransform(2, 2);

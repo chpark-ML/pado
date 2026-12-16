@@ -69,6 +69,7 @@ struct PointerEvent {
     let action: PadoAction
     var right = false
     var distance: Float = 0
+    var direction = 1
 
     static func scroll(
         phase: NSEvent.Phase, momentum: NSEvent.Phase, dx: Double, dy: Double
@@ -76,9 +77,9 @@ struct PointerEvent {
         guard momentum.isEmpty, phase.intersection([.ended, .cancelled, .mayBegin]).isEmpty else {
             return nil
         }
-        let delta = max(abs(dx), abs(dy))
-        guard delta > 0 else { return nil }
-        return Self(action: PadoScroll, distance: Float(delta))
+        let delta = abs(dx) > abs(dy) ? dx : dy
+        guard delta != 0 else { return nil }
+        return Self(action: PadoScroll, distance: Float(abs(delta)), direction: delta < 0 ? -1 : 1)
     }
 
     static func read(_ event: NSEvent) -> Self? {
