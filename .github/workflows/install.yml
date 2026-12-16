@@ -24,7 +24,11 @@ jobs:
         run: |
           $exe = "$env:LOCALAPPDATA\Programs\Pado\Pado.exe"
           $link = Join-Path ([Environment]::GetFolderPath('Programs')) 'Pado.lnk'
-          $url = "https://raw.githubusercontent.com/$env:GITHUB_REPOSITORY/$env:GITHUB_SHA/install.ps1"
+          $url = "https://github.com/$env:GITHUB_REPOSITORY/releases/latest/download/install.ps1"
+          curl.exe -fsSL --max-time 30 --retry 2 $url -o "$env:RUNNER_TEMP/installer.ps1"
+          if ((Get-FileHash "$env:RUNNER_TEMP/installer.ps1").Hash -ne (Get-FileHash install.ps1).Hash) {
+            throw "Published script differs from the checkout"
+          }
           foreach ($pass in 1..2) {
             Write-Host "Installation pass $pass"
             $log = curl.exe -fsSL --max-time 30 --retry 2 $url | Out-String | Invoke-Expression

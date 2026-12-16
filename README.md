@@ -17,7 +17,7 @@ macOS 메뉴바와 Windows 시스템 트레이에서 키보드 타건음을 재�
 터미널에서 실행하면 `~/Applications/Pado.app`에 설치됩니다.
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/chpark-ML/pado/main/install.sh | bash
+curl -fsSL https://github.com/chpark-ML/pado/releases/latest/download/install.sh | bash
 ```
 
 처음 실행할 때 **입력 모니터링**을 허용하세요. 업데이트 후 권한을 다시 요청받으면 시스템 설정에서 기존 항목을 제거한 후 새 앱을 추가하세요. [macOS ZIP 직접 받기](https://github.com/chpark-ML/pado/releases/download/v1.2.0/Pado-macOS.zip)
@@ -27,7 +27,7 @@ curl -fsSL https://raw.githubusercontent.com/chpark-ML/pado/main/install.sh | ba
 PowerShell에서 실행하면 `%LOCALAPPDATA%\Programs\Pado`에 설치되고 시작 메뉴에 등록됩니다.
 
 ```powershell
-curl.exe -fsSL https://raw.githubusercontent.com/chpark-ML/pado/main/install.ps1 | Out-String | Invoke-Expression
+curl.exe -fsSL https://github.com/chpark-ML/pado/releases/latest/download/install.ps1 | Out-String | Invoke-Expression
 ```
 
 [Windows ZIP 직접 받기](https://github.com/chpark-ML/pado/releases/download/v1.2.0/Pado-Windows-x64.zip)로 설치 없이 실행할 수도 있습니다. 압축을 풀고 `Pado.exe`를 여세요.
