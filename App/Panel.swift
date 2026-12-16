@@ -93,11 +93,13 @@ struct Panel: View {
         if let problem = model.problem { return problem }
         if !model.prefs.enabled { return "소리 일시 정지" }
         if model.waitingForBluetooth { return "블루투스 출력 대기 중" }
-        if model.prefs.inputs.eventMask == 0 { return "입력 소리 모두 꺼짐" }
-        if model.global { return "모든 앱에서 재생 중" }
+        if !model.prefs.inputs.keyboard && model.prefs.inputs.pointerMask.isEmpty { return "입력 소리 모두 꺼짐" }
+        if model.waitingForPointer { return "마우스 연결 확인 중" }
         if model.waitingForInput {
+            if model.pointerGlobal { return "포인터만 재생 · 키보드 설정" }
             return model.hasInputAccess ? "입력 연결 확인" : "입력 모니터링 설정"
         }
+        if model.global { return "모든 앱에서 재생 중" }
         return "Pado 안에서만 재생 중"
     }
 
@@ -313,11 +315,11 @@ struct Panel: View {
                     Binding(
                         get: { model.prefs.everywhere },
                         set: model.setBackground))
-                Text("입력 모니터링을 허용하면 다른 앱에서도 소리가 납니다. 키와 클릭, 스크롤을 감지하며 입력을 저장하거나 전송하지 않습니다.")
+                Text("다른 앱에서 타건음을 들으려면 입력 모니터링을 허용하세요. 클릭과 스크롤 소리는 별도로 동작합니다.")
                     .font(.system(size: 12)).foregroundStyle(Color.quiet).fixedSize(
                         horizontal: false, vertical: true)
                 if model.waitingForInput {
-                    Button(status, action: model.showInputSetup).foregroundStyle(accent)
+                    Button("키보드 입력 모니터링 설정", action: model.showInputSetup).foregroundStyle(accent)
                 }
             }.padding(15).background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 14))
             VStack(alignment: .leading, spacing: 6) {

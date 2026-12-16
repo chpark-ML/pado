@@ -213,15 +213,36 @@ static void pointerTests(PadoMixer *m) {
             }
         }
         assert(pado_pointer(m, touch, PadoScroll, false, 1, 2, 10));
-        assert(!pado_pointer(m, touch, PadoScroll, false, 1, 2, 12));
+        if (!touch) assert(!pado_pointer(m, false, PadoScroll, false, 1, 2, 12));
         pado_render(m, l, r, 16384);
         float slow = energy(l, 16384);
         assert(slow > .01f && !memcmp(l, r, sizeof(l)));
         assert(pado_pointer(m, touch, PadoScroll, false, 1, 40, 50));
         pado_render(m, l, r, 16384);
-        if (touch) assert(energy(l, 16384) > 3 * slow);
-        assert(energy(l + 4096, 12288) == 0);
+        if (touch)
+            assert(energy(l, 16384) > 3 * slow);
+        else
+            assert(energy(l, 16384) < .6f * slow);
+        assert(energy(l + 8192, 8192) == 0);
     }
+    // Dense events refresh a single texture. It should not pulse or grow louder
+    // as the queue fills, and a pause should fade to silence without another event.
+    pado_reset(m);
+    float total = 0, peak = 0, trough = 1;
+    for (int i = 0; i < 100; i++) {
+        assert(pado_pointer(m, true, PadoScroll, false, 1, 12, 10 * i));
+        pado_render(m, l, r, 480);
+        float level = energy(l, 480);
+        if (i > 10) {
+            total += level;
+            peak = fmaxf(peak, level);
+            trough = fminf(trough, level);
+        }
+    }
+    assert(total > 0 && peak < 4 * trough);
+    pado_render(m, l, r, 8192);
+    assert(energy(l, 480) > 5 * energy(l + 2400, 480));
+    assert(energy(l + 7680, 512) == 0);
     pado_reset(m);
     assert(pado_pointer(m, true, PadoScroll, false, 1, 40, 0));
     assert(pado_pointer(m, false, PadoScroll, false, 1, 1, 0));
@@ -244,10 +265,11 @@ static void pointerDemo(PadoMixer *m) {
                 PadoAction a = (t == 100 || t == 520) ? PadoPress : PadoRelease;
                 assert(pado_pointer(m, ms < 1000, a, t > 500, .8f, 0, ms));
             }
-        } else if (ms < 2000 && t >= 90 && t < 870 && t % 30 == 0) {
-            float speed = 2 + 26 * sinf((t - 90) / 780.f * 3.14159265f);
+        } else if (ms < 2000 && t >= 90 && t < 870) {
+            float speed = 1 + 16 * sinf((t - 90) / 780.f * 3.14159265f);
             assert(pado_pointer(m, true, PadoScroll, false, .8f, speed, ms));
-        } else if (ms >= 3000 && t >= 100 && t < 850 && t % 100 == 0) {
+        } else if (ms >= 3000 && (t == 80 || t == 280 || t == 420 || t == 520 || t == 600 ||
+                                  t == 660 || t == 710 || t == 760 || t == 820)) {
             assert(pado_pointer(m, false, PadoScroll, false, .8f, 1, ms));
         }
         pado_render(m, l, r, 480);

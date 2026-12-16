@@ -11,15 +11,15 @@ func verifyPointerInput() throws {
     precondition(PointerEvent.scroll(phase: .ended, momentum: [], precise: true, dx: 3, dy: 8) == nil)
     precondition(PointerEvent.scroll(phase: [], momentum: [], precise: false, dx: 0, dy: 0) == nil)
     prefs.inputs.keyboard = false
-    precondition(prefs.inputs.eventMask == 0)
+    precondition(prefs.inputs.pointerMask.isEmpty)
     prefs.inputs.trackpad.scroll = true
-    precondition(prefs.inputs.eventMask == 1 << CGEventType.scrollWheel.rawValue)
+    precondition(prefs.inputs.pointerMask == .scrollWheel)
     prefs.inputs.mouse.clicks = true
     prefs.inputs.mouse.volume = 0.63
     precondition(prefs.inputs.route(click)?.volume == 0.63 && prefs.inputs.route(wheel) == nil)
     precondition(prefs.inputs.route(swipe)?.trackpad == true)
-    precondition(prefs.inputs.eventMask & (1 << CGEventType.mouseMoved.rawValue) == 0)
-    precondition(prefs.inputs.eventMask & (1 << CGEventType.keyDown.rawValue) == 0)
+    precondition(!prefs.inputs.pointerMask.contains(.mouseMoved))
+    precondition(!prefs.inputs.pointerMask.contains(.keyDown))
     for type in [CGEventType.leftMouseDown, .leftMouseUp, .rightMouseDown, .rightMouseUp] {
         let right = type == .rightMouseDown || type == .rightMouseUp
         let up = type == .rightMouseUp || type == .leftMouseUp
@@ -28,7 +28,7 @@ func verifyPointerInput() throws {
             mouseButton: right ? .right : .left)!
         let event = PointerEvent.read(NSEvent(cgEvent: cg)!)!
         precondition(event.right == right && event.action == (up ? PadoRelease : PadoPress))
-        precondition(prefs.inputs.eventMask & (1 << type.rawValue) != 0)
+        precondition(prefs.inputs.pointerMask.rawValue & (1 << type.rawValue) != 0)
     }
     prefs.inputs.device = .trackpad
     precondition(prefs.inputs.route(wheel)?.trackpad == true && prefs.inputs.route(click) == nil)

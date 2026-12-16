@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 
 @MainActor func verifyInputAccess() async {
     let suite = "local.pado.tests." + UUID().uuidString
@@ -23,9 +23,15 @@ import Foundation
     var opened = 0
     var resets = 0
     var events: [String] = []
+    var pointerMask: NSEvent.EventTypeMask = []
+    var pointerAvailable = true
     let access = InputAccess(
         granted: { granted },
         setMonitoring: { _, enabled in enabled && tapAvailable },
+        setPointerMonitoring: { _, mask in
+            pointerMask = mask
+            return !mask.isEmpty && pointerAvailable
+        },
         request: {
             events.append("request")
             requests += 1
@@ -48,7 +54,22 @@ import Foundation
     precondition(model.page == .input && !model.previouslyRequested)
     await model.resetInputAccess()
     precondition(requests == 0 && opened == 0 && resets == 0)
+    // A closed panel and a pending keyboard grant must not stop pointer sounds.
+    model.prefs.inputs.mouse.clicks = true
+    model.prefs.inputs.trackpad.scroll = true
+    model.show(false)
+    precondition(model.pointerGlobal && !model.keyboardGlobal && model.waitingForInput && model.audioRunning)
+    precondition(pointerMask.contains(.rightMouseUp) && pointerMask.contains(.scrollWheel))
+    precondition(!pointerMask.contains(.keyDown) && requests == 0)
+    pointerAvailable = false
+    model.update()
+    precondition(model.waitingForPointer && !model.pointerGlobal)
+    pointerAvailable = true
+    model.update()
+    precondition(!model.waitingForPointer && model.pointerGlobal)
     model.setBackground(false)
+    precondition(pointerMask.isEmpty && !model.pointerGlobal && !model.audioRunning)
+    model.prefs.inputs = InputSounds()
     precondition(model.page == .instrument && !model.waitingForInput && !model.prefs.everywhere)
     model.setBackground(true)
     precondition(model.page == .input && requests == 0)
@@ -81,7 +102,12 @@ import Foundation
     model.prefs.inputs.keyboard = false
     precondition(!model.global && !model.waitingForInput)
     model.prefs.inputs.trackpad.scroll = true
-    precondition(model.global && requests == 2 && resets == 2)
+    precondition(model.pointerGlobal && !model.keyboardGlobal && !model.waitingForInput)
+    precondition(requests == 2 && resets == 2)
+    model.prefs.inputs.keyboard = true
+    precondition(model.keyboardGlobal && model.pointerGlobal)
+    model.prefs.inputs.trackpad.scroll = false
+    precondition(model.keyboardGlobal && !model.pointerGlobal && pointerMask.isEmpty)
     model.prefs.enabled = false
     model.showInputSetup()
     precondition(!model.global && model.page == .instrument && !model.waitingForInput)

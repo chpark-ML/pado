@@ -8,13 +8,16 @@ final class Studio: ObservableObject {
             prefs.save(to: defaults)
             if prefs.enabled != oldValue.enabled || prefs.everywhere != oldValue.everywhere
                 || prefs.bluetoothOnly != oldValue.bluetoothOnly
-                || prefs.inputs.eventMask != oldValue.inputs.eventMask
+                || prefs.inputs.keyboard != oldValue.inputs.keyboard
+                || prefs.inputs.pointerMask != oldValue.inputs.pointerMask
             {
                 update()
             }
         }
     }
-    @Published var global = false
+    @Published var keyboardGlobal = false
+    @Published private(set) var pointerGlobal = false
+    var global: Bool { keyboardGlobal || pointerGlobal }
     @Published private(set) var waitingForBluetooth = false
     @Published private(set) var output: OutputDevice?
     @Published var playing = false
@@ -44,8 +47,13 @@ final class Studio: ObservableObject {
     var onStatus: (() -> Void)?
     var sound: Preset { prefs.sound }
     var waitingForInput: Bool {
-        prefs.enabled && prefs.inputs.eventMask != 0 && prefs.everywhere && !global && !waitingForBluetooth
+        prefs.enabled && prefs.inputs.keyboard && prefs.everywhere && !keyboardGlobal && !waitingForBluetooth
             && problem == nil
+    }
+
+    var waitingForPointer: Bool {
+        prefs.enabled && prefs.everywhere && !prefs.inputs.pointerMask.isEmpty && !pointerGlobal
+            && !waitingForBluetooth && problem == nil
     }
 
     #if DEVELOPMENT
@@ -69,11 +77,13 @@ final class Studio: ObservableObject {
             problem = "음원을 불러올 수 없습니다."
         }
         input.onKey = { [weak self] code, up in
-            guard let self, self.prefs.enabled, self.global || self.visible else { return }
+            guard let self, self.prefs.enabled, self.prefs.inputs.keyboard,
+                self.keyboardGlobal || self.visible
+            else { return }
             self.hit(code, up)
         }
         input.onPointer = { [weak self] event in
-            guard let self, self.global || self.visible, self.prefs.enabled,
+            guard let self, self.pointerGlobal || self.visible, self.prefs.enabled,
                 !self.waitingForBluetooth, let route = self.prefs.inputs.route(event)
             else { return }
             self.audio?.pointer(event, trackpad: route.trackpad, volume: route.volume)
@@ -108,9 +118,9 @@ final class Studio: ObservableObject {
         if !canPlay { stopPreview() }
         // Keep swallowing local letter keys to prevent the system alert while muted.
         input.auditioning = visible && prefs.enabled
-        input.requestedMask = prefs.inputs.eventMask
-        hasInputAccess = prefs.everywhere && input.requestedMask != 0 && access.granted()
-        let shouldRun = canPlay && (visible || hasInputAccess)
+        let pointerMask: NSEvent.EventTypeMask = prefs.everywhere && canPlay ? prefs.inputs.pointerMask : []
+        hasInputAccess = prefs.everywhere && prefs.inputs.keyboard && access.granted()
+        let shouldRun = canPlay && (visible || hasInputAccess || !pointerMask.isEmpty)
         if shouldRun {
             do {
                 try audio?.start(on: restricted ? output?.id : nil)
@@ -120,8 +130,12 @@ final class Studio: ObservableObject {
             audio?.stop()
             if audio != nil { problem = nil }
         }
-        global = access.setMonitoring(input, shouldRun && hasInputAccess && audio?.running == true)
-        if global && !previouslyRequested { defaults.set(true, forKey: DefaultsKey.askedForBackground) }
+        let ready = shouldRun && audio?.running == true
+        keyboardGlobal = access.setMonitoring(input, ready && hasInputAccess)
+        pointerGlobal = access.setPointerMonitoring(input, ready ? pointerMask : [])
+        if keyboardGlobal && !previouslyRequested {
+            defaults.set(true, forKey: DefaultsKey.askedForBackground)
+        }
         if !waitingForInput {
             if page == .input { page = .instrument }
             accessError = nil
@@ -132,7 +146,7 @@ final class Studio: ObservableObject {
             (observeOutput && (output == nil || outputMonitor?.registered != true))
             || (visible && output?.name == nil) || (shouldRun && audio?.running == false)
         let retryInput = waitingForInput && (visible || previouslyRequested || hasInputAccess)
-        if retryOutput || retryInput {
+        if retryOutput || retryInput || waitingForPointer {
             if retry == nil {
                 retry = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in
                     self?.update()

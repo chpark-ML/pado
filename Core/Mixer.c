@@ -34,8 +34,9 @@ struct PadoMixer {
     Sample clips[BANKS][KEYS][2];
     float pointerPCM[PointerCount][PointerFrames + 1];
     Sample pointer[PointerCount];
-    uint64_t nextScroll[2];
-    bool alternate;
+    uint64_t lastGlide, nextWheel;
+    _Atomic float glideTarget;
+    PadoGlide glide;
     Voice events[QUEUE], voices[VOICES];
     atomic_uint head, tail;
 };
@@ -46,6 +47,7 @@ PadoMixer *pado_create(void) {
         pado_synthesize(m->pointerPCM);
         for (int i = 0; i < PointerCount; i++)
             m->pointer[i] = (Sample){m->pointerPCM[i], PointerFrames, 0};
+        atomic_init(&m->glideTarget, 0);
         atomic_init(&m->head, 0);
         atomic_init(&m->tail, 0);
     }
@@ -55,8 +57,9 @@ PadoMixer *pado_create(void) {
 void pado_reset(PadoMixer *m) {
     atomic_store(&m->head, 0);
     atomic_store(&m->tail, 0);
-    m->nextScroll[0] = m->nextScroll[1] = 0;
-    m->alternate = false;
+    m->lastGlide = m->nextWheel = 0;
+    atomic_store(&m->glideTarget, 0);
+    m->glide = (PadoGlide){0};
     memset(m->voices, 0, sizeof(m->voices));
     memset(m->events, 0, sizeof(m->events));
 }
@@ -123,15 +126,24 @@ bool pado_pointer(PadoMixer *m, bool trackpad, PadoAction action, bool right, fl
                   float distance, uint64_t time_ms) {
     if (!(volume > 0 && volume <= 1)) return false;
     if (action == PadoScroll) {
-        if (!(distance > 0 && isfinite(distance)) || time_ms < m->nextScroll[trackpad])
-            return false;
-        float speed = fminf(distance / 28, 1);
-        int clip = trackpad ? (m->alternate ? GlideB : GlideA) : Wheel;
-        float rate = trackpad ? .84f + .3f * speed : 1;
-        float gain = trackpad ? volume * (.25f + .75f * speed) : volume;
-        if (!enqueue(m, &m->pointer[clip], rate, gain, 0)) return false;
-        if (trackpad) m->alternate = !m->alternate;
-        m->nextScroll[trackpad] = time_ms + (trackpad ? 26 : 18);
+        if (!(distance > 0 && isfinite(distance))) return false;
+        if (trackpad) {
+            // Treat one smooth gesture as one voice. A new event changes its
+            // target level instead of starting or queueing another sound.
+            uint64_t dt = time_ms - m->lastGlide;
+            m->lastGlide = time_ms;
+            float ms = !dt || dt > 60 ? 16 : fmaxf(6, (float)dt);
+            float speed = distance / ms;
+            float target = volume * sqrtf(speed / (1.1f + speed));
+            atomic_store_explicit(&m->glideTarget, target, memory_order_relaxed);
+            return true;
+        }
+        if (time_ms < m->nextWheel) return false;
+        bool rolling = m->nextWheel && time_ms - m->nextWheel < 55;
+        float gain = volume * (rolling ? .58f : 1) * sqrtf(fminf(1, distance));
+        float rate = .94f + .01f * (float)(time_ms % 13);
+        if (!enqueue(m, &m->pointer[Wheel], rate, gain, 0)) return false;
+        m->nextWheel = time_ms + 36;
         return true;
     }
     if (action != PadoPress && action != PadoRelease) return false;
@@ -158,7 +170,8 @@ void pado_render(PadoMixer *m, float *left, float *right, unsigned frames) {
     }
     // Drop pathological bursts rather than replaying them after the user stops.
     atomic_store_explicit(&m->tail, head, memory_order_release);
-    bool active = false;
+    float target = atomic_exchange_explicit(&m->glideTarget, 0, memory_order_relaxed);
+    bool active = pado_glide_render(&m->glide, target, left, right, frames);
     for (int i = 0; i < VOICES; i++) {
         Voice *v = &m->voices[i];
         Sample *s = v->sample;

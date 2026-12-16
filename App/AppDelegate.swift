@@ -32,7 +32,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         ) { [weak self] _ in self?.studio.update() }
         if !UserDefaults.standard.bool(forKey: DefaultsKey.didShow) || LaunchOption.show.isSet {
             UserDefaults.standard.set(true, forKey: DefaultsKey.didShow)
-            studio.showInputSetup()
+            if !studio.pointerGlobal { studio.showInputSetup() }
             DispatchQueue.main.async { [weak self] in self?.show() }
         }
     }
@@ -43,9 +43,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             (waiting || studio.problem != nil)
             ? "exclamationmark.triangle"
             : (studio.prefs.enabled && !studio.waitingForBluetooth ? "keyboard" : "speaker.slash")
-        if LaunchOption.reportStatus.isSet && lastStatus != name {
-            lastStatus = name
-            print("Pado active=\(studio.prefs.enabled) global=\(studio.global) waiting=\(waiting)")
+        let status =
+            "Pado active=\(studio.prefs.enabled) global=\(studio.global) waiting=\(waiting) keyboard=\(studio.keyboardGlobal) pointer=\(studio.pointerGlobal)"
+        if LaunchOption.reportStatus.isSet && lastStatus != status {
+            lastStatus = status
+            print(status)
             fflush(stdout)
         }
         let icon = NSImage(systemSymbolName: name, accessibilityDescription: InputAccess.appName)
@@ -57,7 +59,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         } else if studio.waitingForBluetooth {
             message = "블루투스 출력 대기 중"
         } else if waiting {
-            message = studio.hasInputAccess ? "입력 연결 확인" : "입력 모니터링 설정"
+            message = studio.hasInputAccess ? "키보드 연결 확인" : "키보드 입력 모니터링 설정"
         } else {
             message = "우클릭으로 전체 소리 켜기/끄기"
         }

@@ -18,7 +18,7 @@ import SwiftUI
         currentOutput: {
             OutputDevice(id: 0, transport: kAudioDeviceTransportTypeBluetooth, name: "AirPods Pro")
         })
-    model.global = true
+    model.keyboardGlobal = true
     let view = NSHostingView(rootView: Panel(model: model))
     view.appearance = NSAppearance(named: .darkAqua)
     let rect = NSRect(x: 0, y: 0, width: 368, height: 628)
@@ -28,7 +28,7 @@ import SwiftUI
         if mode == "Settings" { model.page = .settings }
         if mode == "Sounds" { model.page = .sounds }
         if mode == "InputSetup" {
-            model.global = false
+            model.keyboardGlobal = false
             model.showInputSetup()
         }
         if mode == "Recovery" {

@@ -20,14 +20,14 @@ struct InputSounds: Codable, Equatable {
         return (pad, levels.volume)
     }
 
-    var eventMask: CGEventMask {
-        var types: [CGEventType] = keyboard ? [.keyDown, .keyUp, .flagsChanged] : []
+    var pointerMask: NSEvent.EventTypeMask {
+        var mask: NSEvent.EventTypeMask = []
         let active = device == .automatic ? [mouse, trackpad] : [device == .mouse ? mouse : trackpad]
         if active.contains(where: { $0.clicks }) {
-            types += [.leftMouseDown, .leftMouseUp, .rightMouseDown, .rightMouseUp]
+            mask.formUnion([.leftMouseDown, .leftMouseUp, .rightMouseDown, .rightMouseUp])
         }
-        if active.contains(where: { $0.scroll }) { types.append(.scrollWheel) }
-        return types.reduce(0) { $0 | (1 << $1.rawValue) }
+        if active.contains(where: { $0.scroll }) { mask.insert(.scrollWheel) }
+        return mask
     }
 }
 

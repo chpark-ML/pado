@@ -5,13 +5,13 @@ import Carbon
 final class Input {
     var onKey: ((UInt32, Bool) -> Void)?
     var onPointer: ((PointerEvent) -> Void)?
-    var requestedMask = InputSounds().eventMask
-    private var installedMask: CGEventMask = 0
+    private var pointerMonitor: Any?
+    private var pointerMask: NSEvent.EventTypeMask = []
     var auditioning = false
     private var tap: CFMachPort?
     private var source: CFRunLoopSource?
     private var local: Any?
-    var global: Bool { tap.map { CFMachPortIsValid($0) && CGEvent.tapIsEnabled(tap: $0) } ?? false }
+    var keyboardGlobal: Bool { tap.map { CFMachPortIsValid($0) && CGEvent.tapIsEnabled(tap: $0) } ?? false }
     private static let masks: [UInt32: UInt64] = [
         59: 1, 56: 2, 60: 4, 55: 8, 54: 16, 58: 32, 61: 64, 62: 8192,
         57: CGEventFlags.maskAlphaShift.rawValue, 63: CGEventFlags.maskSecondaryFn.rawValue,
@@ -25,8 +25,11 @@ final class Input {
         ]) {
             [weak self] event in
             guard let self, NSApp.isActive, self.auditioning else { return event }
-            if !self.global, let cg = event.cgEvent, self.requestedMask & (1 << cg.type.rawValue) != 0 {
-                self.receive(cg, type: cg.type)
+            switch event.type {
+            case .keyDown, .keyUp, .flagsChanged:
+                if !self.keyboardGlobal, let cg = event.cgEvent { self.receive(cg, type: cg.type) }
+            default:
+                self.receivePointer(event)
             }
             // The popover has no text fields. Keep navigation and shortcuts,
             // but avoid the system alert sound when auditioning letter keys.
@@ -40,18 +43,31 @@ final class Input {
         }
     }
 
+    // AppKit delivers events from other apps to the global monitor and our
+    // own events to the local one. Never subscribe to keys through this path.
+    func setPointerMonitoring(_ mask: NSEvent.EventTypeMask) -> Bool {
+        if mask == pointerMask, pointerMonitor != nil { return true }
+        if let pointerMonitor { NSEvent.removeMonitor(pointerMonitor) }
+        pointerMonitor = nil
+        pointerMask = mask
+        guard !mask.isEmpty else { return false }
+        pointerMonitor = NSEvent.addGlobalMonitorForEvents(matching: mask) { [weak self] event in
+            self?.receivePointer(event)
+        }
+        return pointerMonitor != nil
+    }
+
+    private func receivePointer(_ event: NSEvent) {
+        guard !IsSecureEventInputEnabled(), let pointer = PointerEvent.read(event) else { return }
+        onPointer?(pointer)
+    }
+
     private func receive(_ e: CGEvent, type: CGEventType) {
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
             if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
             return
         }
         guard !IsSecureEventInputEnabled() else { return }
-        if type != .keyDown && type != .keyUp && type != .flagsChanged {
-            if let native = NSEvent(cgEvent: e), let event = PointerEvent.read(native) {
-                onPointer?(event)
-            }
-            return
-        }
         guard e.getIntegerValueField(.keyboardEventAutorepeat) == 0 else { return }
         let code = UInt32(truncatingIfNeeded: e.getIntegerValueField(.keyboardEventKeycode))
         if type == .flagsChanged {
@@ -62,20 +78,21 @@ final class Input {
         }
     }
 
-    func setGlobal(_ enabled: Bool) {
-        if enabled && global && installedMask == requestedMask { return }
+    func setKeyboardMonitoring(_ enabled: Bool) {
+        if enabled && keyboardGlobal { return }
         if tap != nil {
             if let source { CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes) }
             if let tap { CFMachPortInvalidate(tap) }
             source = nil
             tap = nil
         }
-        guard enabled, requestedMask != 0, CGPreflightListenEventAccess() else { return }
-        installedMask = requestedMask
+        guard enabled, CGPreflightListenEventAccess() else { return }
+        let keys: [CGEventType] = [.keyDown, .keyUp, .flagsChanged]
+        let keyMask = keys.reduce(CGEventMask(0)) { $0 | (1 << $1.rawValue) }
         guard
             let port = CGEvent.tapCreate(
                 tap: .cgSessionEventTap, place: .headInsertEventTap,
-                options: .listenOnly, eventsOfInterest: installedMask,
+                options: .listenOnly, eventsOfInterest: keyMask,
                 callback: { _, type, event, context in
                     if let context {
                         Unmanaged<Input>.fromOpaque(context).takeUnretainedValue().receive(event, type: type)
@@ -90,7 +107,8 @@ final class Input {
         CGEvent.tapEnable(tap: port, enable: true)
     }
     deinit {
-        setGlobal(false)
+        setKeyboardMonitoring(false)
+        if let pointerMonitor { NSEvent.removeMonitor(pointerMonitor) }
         if let local { NSEvent.removeMonitor(local) }
     }
 }
