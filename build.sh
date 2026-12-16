@@ -12,8 +12,11 @@ if [[ "${1:-}" == "--dev" ]]; then
     plutil -replace CFBundleName -string PadoDev "$bundle/Contents/Info.plist"
 else
     bundle=dist/Pado.app
-    compile_pado "$native_target" .build/Pado -O -whole-module-optimization
+    compile_pado "$native_target" .build/Pado -D SOURCE_BUILD -O -whole-module-optimization
     assemble_bundle "$bundle" .build/Pado
+    plutil -replace CFBundleIdentifier -string local.pado.keys.source "$bundle/Contents/Info.plist"
+    plutil -replace CFBundleName -string "Pado Source" "$bundle/Contents/Info.plist"
+    plutil -replace CFBundleDisplayName -string "Pado Source" "$bundle/Contents/Info.plist"
 fi
 codesign --force --sign - "$bundle"
 codesign --verify --strict "$bundle"

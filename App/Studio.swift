@@ -157,7 +157,7 @@ final class Studio: ObservableObject {
         }
         update()
         if waitingForInput && !hasInputAccess && !access.openSettings() {
-            accessError = "시스템 설정 → 개인정보 보호 및 보안 → 입력 모니터링에서 Pado를 켜세요."
+            accessError = "시스템 설정 → 개인정보 보호 및 보안 → 입력 모니터링에서 ‘\(InputAccess.appName)’ 항목을 켜세요."
         }
     }
 
@@ -171,7 +171,11 @@ final class Studio: ObservableObject {
         resettingAccess = false
         update()
         guard waitingForInput && !hasInputAccess else { return }
-        if success { connect() } else { accessError = "권한을 초기화하지 못했습니다. 입력 모니터링에서 Pado를 껐다가 다시 켜세요." }
+        if success {
+            connect()
+        } else {
+            accessError = "권한을 초기화하지 못했습니다. 입력 모니터링에서 ‘\(InputAccess.appName)’ 항목을 껐다가 다시 켜세요."
+        }
     }
 
     func setLogin(_ enabled: Bool) {

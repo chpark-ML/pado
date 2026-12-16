@@ -48,7 +48,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             print("Pado active=\(studio.prefs.enabled) global=\(studio.global) waiting=\(waiting)")
             fflush(stdout)
         }
-        let icon = NSImage(systemSymbolName: name, accessibilityDescription: "Pado")
+        let icon = NSImage(systemSymbolName: name, accessibilityDescription: InputAccess.appName)
         icon?.isTemplate = true
         item.button?.image = icon
         let message: String
@@ -61,7 +61,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         } else {
             message = "우클릭으로 타건음 켜기/끄기"
         }
-        item.button?.toolTip = "Pado · " + message
+        item.button?.toolTip = InputAccess.appName + " · " + message
     }
     @objc private func toggle() {
         if NSApp.currentEvent?.type == .rightMouseUp {

@@ -10,16 +10,27 @@ struct InputAccess {
     }
     var request: () -> Void = { _ = CGRequestListenEventAccess() }
     var openSettings: () -> Bool = {
-        guard let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent")
+        guard
+            let url = URL(
+                string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent")
         else { return false }
         return NSWorkspace.shared.open(url)
     }
 
+    static var appName: String {
+        #if DEVELOPMENT
+            if LaunchOption.art.isSet { return "Pado" }
+        #endif
+        return Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "Pado"
+    }
+
     static func resetArguments(for bundleID: String?) -> [String]? {
         #if DEVELOPMENT
-        let expected = "local.pado.keys.dev"
+            let expected = "local.pado.keys.dev"
+        #elseif SOURCE_BUILD
+            let expected = "local.pado.keys.source"
         #else
-        let expected = "local.pado.keys"
+            let expected = "local.pado.keys"
         #endif
         guard bundleID == expected else { return nil }
         return ["reset", "ListenEvent", expected]
@@ -34,8 +45,7 @@ struct InputAccess {
             process.terminationHandler = { task in
                 result.resume(returning: task.terminationReason == .exit && task.terminationStatus == 0)
             }
-            do { try process.run() }
-            catch { result.resume(returning: false) }
+            do { try process.run() } catch { result.resume(returning: false) }
         }
     }
 }

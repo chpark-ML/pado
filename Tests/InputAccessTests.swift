@@ -6,9 +6,12 @@ import Foundation
     defer { defaults.removePersistentDomain(forName: suite) }
     precondition(InputAccess.resetArguments(for: nil) == nil)
     precondition(InputAccess.resetArguments(for: "local.pado.keys") == nil)
+    precondition(InputAccess.resetArguments(for: "local.pado.keys.source") == nil)
     precondition(InputAccess.resetArguments(for: "another.app") == nil)
-    precondition(InputAccess.resetArguments(for: Bundle.main.bundleIdentifier) ==
-                 ["reset", "ListenEvent", "local.pado.keys.dev"])
+    precondition(
+        InputAccess.resetArguments(for: Bundle.main.bundleIdentifier) == [
+            "reset", "ListenEvent", "local.pado.keys.dev",
+        ])
 
     // Exercise the real panel state and timer without touching privacy settings,
     // opening System Settings or installing an event tap on the test machine.
@@ -16,13 +19,28 @@ import Foundation
     var tapAvailable = false
     var settingsAvailable = false
     var resetWorks = false
-    var requests = 0, opened = 0, resets = 0
+    var requests = 0
+    var opened = 0
+    var resets = 0
+    var events: [String] = []
     let access = InputAccess(
         granted: { granted },
         setMonitoring: { _, enabled in enabled && tapAvailable },
-        request: { requests += 1 },
-        openSettings: { opened += 1; return settingsAvailable },
-        reset: { resets += 1; return resetWorks }
+        request: {
+            events.append("request")
+            requests += 1
+        },
+        openSettings: {
+            opened += 1
+            return settingsAvailable
+        },
+        reset: {
+            resets += 1
+            events.append("start")
+            await Task.yield()
+            events.append("finish")
+            return resetWorks
+        }
     )
     let model = Studio(defaults: defaults, access: access)
     model.update()
@@ -40,9 +58,11 @@ import Foundation
     settingsAvailable = true
     await model.resetInputAccess()
     precondition(resets == 1 && model.accessError != nil && requests == 1 && !model.resettingAccess)
+    events.removeAll()
     resetWorks = true
     await model.resetInputAccess()
     precondition(resets == 2 && requests == 2 && opened == 2 && model.accessError == nil)
+    precondition(events == ["start", "finish", "request"])
 
     // A grant that arrived during confirmation must never be reset. A failed
     // event tap is retried without sending the user back to Privacy settings.

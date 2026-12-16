@@ -133,7 +133,7 @@ struct Panel: View {
             } else {
                 WaveMark().stroke(accent, style: StrokeStyle(lineWidth: 2.4, lineCap: .round))
                     .frame(width: 21, height: 18)
-                Text("Pado").font(.system(size: 20, weight: .bold, design: .rounded))
+                Text(InputAccess.appName).font(.system(size: 20, weight: .bold, design: .rounded))
             }
             Spacer()
             Toggle("타건음", isOn: $model.prefs.enabled).labelsHidden().toggleStyle(.switch)
