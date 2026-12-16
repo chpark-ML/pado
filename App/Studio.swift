@@ -10,6 +10,7 @@ struct Controls: Codable {
     var release = 0.48
     var enabled = true
     var everywhere = true
+    var bluetoothOnly: Bool?
     var sound: Switch { Switch(rawValue: selection) ?? .hush }
 }
 
@@ -17,20 +18,25 @@ final class Studio: ObservableObject {
     @Published var prefs: Controls {
         didSet {
             if let data = try? JSONEncoder().encode(prefs) {
-                UserDefaults.standard.set(data, forKey: "controls.v1")
+                defaults.set(data, forKey: "controls.v1")
             }
-            if prefs.enabled != oldValue.enabled || prefs.everywhere != oldValue.everywhere {
+            if prefs.enabled != oldValue.enabled || prefs.everywhere != oldValue.everywhere ||
+                prefs.bluetoothOnly != oldValue.bluetoothOnly {
                 update()
             }
         }
     }
     @Published var global = false
+    @Published private(set) var waitingForBluetooth = false
     @Published var playing = false
     @Published var pulse = false
     @Published var problem: String?
     @Published var settings = false
     @Published var login = SMAppService.mainApp.status == .enabled
     private var retry: Timer?
+    private var outputMonitor: OutputDevice.Monitor?
+    private let defaults: UserDefaults
+    private let currentOutput: () -> OutputDevice?
     private var audio: Audio?
     private let input = Input()
     private var visible = false
@@ -39,9 +45,18 @@ final class Studio: ObservableObject {
     private var bounce: DispatchWorkItem?
     var onStatus: (() -> Void)?
     var sound: Switch { prefs.sound }
+    var waitingForInput: Bool {
+        prefs.enabled && prefs.everywhere && !global && !waitingForBluetooth
+    }
 
-    init() {
-        if let data = UserDefaults.standard.data(forKey: "controls.v1"),
+    #if DEVELOPMENT
+    var audioRunning: Bool { audio?.running == true }
+    #endif
+
+    init(defaults: UserDefaults = .standard, currentOutput: @escaping () -> OutputDevice? = OutputDevice.current) {
+        self.defaults = defaults
+        self.currentOutput = currentOutput
+        if let data = defaults.data(forKey: "controls.v1"),
            let saved = try? JSONDecoder().decode(Controls.self, from: data) {
             prefs = saved
         } else { prefs = Controls() }
@@ -58,6 +73,8 @@ final class Studio: ObservableObject {
         input.listenLocally()
     }
 
+    deinit { retry?.invalidate() }
+
     func show(_ value: Bool) {
         visible = value
         if !visible {
@@ -68,23 +85,36 @@ final class Studio: ObservableObject {
     }
 
     func update() {
-        if !prefs.enabled { stopPreview() }
+        let restricted = prefs.enabled && prefs.bluetoothOnly == true
+        if restricted && outputMonitor == nil {
+            outputMonitor = OutputDevice.Monitor { [weak self] in self?.update() }
+        } else if !restricted {
+            outputMonitor = nil
+        }
+        let output = restricted ? currentOutput() : nil
+        waitingForBluetooth = restricted && output?.isBluetooth != true
+        let canPlay = prefs.enabled && !waitingForBluetooth
+        if !canPlay { stopPreview() }
+        // Keep swallowing local letter keys to prevent the system alert while muted.
         input.auditioning = visible && prefs.enabled
         let permitted = prefs.everywhere && CGPreflightListenEventAccess()
-        let shouldRun = prefs.enabled && (visible || permitted)
+        let shouldRun = canPlay && (visible || permitted)
         if shouldRun {
             do {
-                try audio?.start()
+                try audio?.start(on: output?.id)
                 if audio != nil { problem = nil }
             } catch { problem = "오디오 출력을 확인해 주세요." }
-        } else if audio?.running == true {
+        } else if audio?.running == true || waitingForBluetooth {
             audio?.stop()
+            if audio != nil { problem = nil }
         }
         input.setGlobal(shouldRun && permitted && audio?.running == true)
         global = input.global
         // macOS can grant permission while the popover is closed. Retry until
         // the event tap and audio route are both ready, without prompting again.
-        if prefs.enabled && prefs.everywhere && !global {
+        let retryOutput = restricted && (output == nil || outputMonitor?.registered != true ||
+                                         (shouldRun && audio?.running == false))
+        if retryOutput || waitingForInput {
             if retry == nil {
                 retry = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in
                     self?.update()
@@ -105,7 +135,7 @@ final class Studio: ObservableObject {
             CGRequestListenEventAccess()
         }
         update()
-        if !global, let url = URL(string:"x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent") {
+        if waitingForInput, let url = URL(string:"x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent") {
             NSWorkspace.shared.open(url)
         }
     }
@@ -122,7 +152,7 @@ final class Studio: ObservableObject {
     }
 
     private func hit(_ key: UInt32, _ up: Bool) {
-        guard prefs.enabled else { return }
+        guard prefs.enabled, !waitingForBluetooth else { return }
         let gain = prefs.volume * (up ? prefs.release : 1)
         audio?.play(sound, key: key, up: up, gain: gain, pitch: prefs.pitch, width: prefs.width)
         if visible && !up {
@@ -135,7 +165,7 @@ final class Studio: ObservableObject {
     }
 
     func tap() {
-        guard prefs.enabled else { return }
+        guard prefs.enabled, !waitingForBluetooth else { return }
         hit(38,false)
         tapReturn?.cancel()
         let release = DispatchWorkItem { [weak self] in self?.hit(38,true) }
@@ -159,6 +189,7 @@ final class Studio: ObservableObject {
     func demo() {
         if playing { stopPreview(); return }
         prefs.enabled = true
+        guard !waitingForBluetooth else { return }
         playing = true
         preview = Task { @MainActor [weak self] in
             // A short, repeatable pattern makes side-by-side comparisons easy.

@@ -41,9 +41,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     }
 
     private func drawStatus() {
-        let waiting = studio.prefs.enabled && studio.prefs.everywhere && !studio.global
+        let waiting = studio.waitingForInput
         let name = waiting ? "exclamationmark.triangle" :
-            (studio.prefs.enabled ? "keyboard" : "speaker.slash")
+            (studio.prefs.enabled && !studio.waitingForBluetooth ? "keyboard" : "speaker.slash")
         if CommandLine.arguments.contains("--report-status") && lastStatus != name {
             lastStatus = name
             print("Pado active=\(studio.prefs.enabled) global=\(studio.global) waiting=\(waiting)")
@@ -52,7 +52,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         let icon = NSImage(systemSymbolName:name,accessibilityDescription:"Pado")
         icon?.isTemplate = true
         item.button?.image = icon
-        item.button?.toolTip = waiting ? "Pado · 입력 모니터링 권한을 확인하세요" : "Pado · 우클릭으로 타건음 켜기/끄기"
+        item.button?.toolTip = studio.waitingForBluetooth ? "Pado · 블루투스 출력 대기 중" :
+            (waiting ? "Pado · 입력 모니터링 권한을 확인하세요" : "Pado · 우클릭으로 타건음 켜기/끄기")
     }
     @objc private func toggle() {
         if NSApp.currentEvent?.type == .rightMouseUp {
@@ -93,7 +94,9 @@ if CommandLine.arguments.contains("--smoke") {
     precondition(saved.sound == .walnut && saved.volume == 0.72 && !saved.everywhere)
     let keys = try JSONSerialization.jsonObject(with: JSONEncoder().encode(saved)) as! [String:Any]
     precondition(keys["modifiers"] == nil && keys["builtIn"] == nil && keys["mutedApps"] == nil)
+    precondition(saved.bluetoothOnly == nil)
     print("Hush default and legacy settings passed")
+    try verifyBluetoothOutput()
     let engine = try Audio(at: Bundle.main.resourceURL!)
     try engine.verifyOffline()
     try engine.start()

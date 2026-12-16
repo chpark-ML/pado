@@ -81,6 +81,7 @@ struct Panel: View {
     private var status: String {
         if let problem = model.problem { return problem }
         if !model.prefs.enabled { return "타건음 일시 정지" }
+        if model.waitingForBluetooth { return "블루투스 출력 대기 중" }
         if model.global { return "모든 앱에서 재생 중" }
         if model.settings && !model.prefs.everywhere { return "Pado 안에서만 재생 중" }
         return model.prefs.everywhere ? "입력 모니터링 허용하기" : "백그라운드에서 재생"
@@ -153,6 +154,7 @@ struct Panel: View {
                             .foregroundStyle(Color.ink).frame(width:40,height:40)
                             .background(accent,in:Circle())
                     }
+                    .disabled(model.waitingForBluetooth)
                     .help("타건음 미리 듣기").accessibilityLabel(model.playing ? "정지" : "미리 듣기")
                 }.padding(.horizontal,17).padding(.bottom,15)
             }
@@ -216,12 +218,18 @@ struct Panel: View {
                 }))
                 Text("입력 모니터링을 허용하면 다른 앱에서도 소리가 납니다. 키 위치만 사용하며 입력 내용을 저장하거나 전송하지 않습니다.")
                     .font(.system(size:12)).foregroundStyle(Color.quiet).fixedSize(horizontal:false,vertical:true)
-                if model.prefs.everywhere && !model.global && model.prefs.enabled {
+                if model.waitingForInput {
                     Button("권한 확인 및 연결",action:model.connect).foregroundStyle(accent)
                     Text("허용 후에도 연결되지 않으면 Pado를 다시 여세요.")
                         .font(.caption).foregroundStyle(Color.quiet)
                 }
             }.padding(15).background(.white.opacity(0.05),in:RoundedRectangle(cornerRadius:14))
+            VStack(alignment:.leading,spacing:6) {
+                option("블루투스 출력에서만 재생", Binding(
+                    get: { model.prefs.bluetoothOnly == true }, set: { model.prefs.bluetoothOnly = $0 }))
+                Text("Mac의 소리 출력이 블루투스 기기에서 다른 장치로 바뀌면 타건음을 멈추고, 블루투스로 돌아오면 다시 재생합니다.")
+                    .font(.system(size:12)).foregroundStyle(Color.quiet).fixedSize(horizontal:false,vertical:true)
+            }
             option("로그인할 때 열기",Binding(get:{model.login},set:model.setLogin))
             Divider()
             Button {
@@ -249,7 +257,7 @@ struct Panel: View {
         HStack {
             Button {
                 if !model.prefs.enabled { model.prefs.enabled = true }
-                else if model.prefs.everywhere && !model.global { model.connect() }
+                else if model.waitingForInput { model.connect() }
                 else { model.settings.toggle() }
             } label: {
                 HStack(spacing:8) {
