@@ -1,0 +1,8 @@
+1 ICON "Windows/Pado.ico"
+1 24 "Windows/Pado.manifest"
+100 RCDATA "Resources/Pebble.bank"
+101 RCDATA "Resources/Walnut.bank"
+102 RCDATA "Resources/Linen.bank"
+103 RCDATA "Resources/Glacier.bank"
+104 RCDATA "Resources/Credits.txt"
+105 RCDATA "Resources/Mechvibes-LICENSE.txt"

@@ -38,7 +38,7 @@ void pado_destroy(PadoMixer *m) {
     free(m);
 }
 
-// All supported Macs are little-endian. Read unaligned fields via memcpy.
+// All supported platforms are little-endian. Read unaligned fields via memcpy.
 bool pado_load(PadoMixer *m, unsigned b, const uint8_t *data, size_t n) {
     if (!m || b>=BANKS || !data || n<4 || memcmp(data,"PAD1",4)) return false;
     size_t off=4;

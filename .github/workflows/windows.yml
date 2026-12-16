@@ -1,0 +1,35 @@
+name: Windows
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select 64-bit MinGW
+        shell: pwsh
+        run: |
+          foreach ($bin in @("C:\msys64\ucrt64\bin", "C:\mingw64\bin", "C:\msys64\mingw64\bin")) {
+            if ((Test-Path "$bin\g++.exe") -and (Test-Path "$bin\windres.exe")) {
+              $bin >> $env:GITHUB_PATH
+              break
+            }
+          }
+      - name: Build and test the Windows app
+        run: python Windows/build.py --test
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Pado-Windows-x64
+          path: |
+            dist/Pado-Windows-x64.zip
+            .build/Windows.png
+          include-hidden-files: true
+          if-no-files-found: error
