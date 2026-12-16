@@ -17,7 +17,7 @@ void pado_reset(PadoMixer *m);
 void pado_destroy(PadoMixer *m);
 
 // One producer on the main thread. No sample data changes during playback.
-bool pado_note(PadoMixer *m, unsigned bank, unsigned key, bool up,
-               float rate, float gain, float width);
+bool pado_note(PadoMixer *m, unsigned bank, unsigned key, bool up, float rate, float gain,
+               float width);
 // One consumer on the audio thread, 48 kHz non-interleaved stereo.
 void pado_render(PadoMixer *m, float *left, float *right, unsigned frames);

@@ -20,8 +20,9 @@ final class Studio: ObservableObject {
             if let data = try? JSONEncoder().encode(prefs) {
                 defaults.set(data, forKey: "controls.v1")
             }
-            if prefs.enabled != oldValue.enabled || prefs.everywhere != oldValue.everywhere ||
-                prefs.bluetoothOnly != oldValue.bluetoothOnly {
+            if prefs.enabled != oldValue.enabled || prefs.everywhere != oldValue.everywhere
+                || prefs.bluetoothOnly != oldValue.bluetoothOnly
+            {
                 update()
             }
         }
@@ -51,17 +52,23 @@ final class Studio: ObservableObject {
     }
 
     #if DEVELOPMENT
-    var audioRunning: Bool { audio?.running == true }
+        var audioRunning: Bool { audio?.running == true }
     #endif
 
-    init(defaults: UserDefaults = .standard, currentOutput: @escaping () -> OutputDevice? = OutputDevice.current) {
+    init(
+        defaults: UserDefaults = .standard,
+        currentOutput: @escaping () -> OutputDevice? = OutputDevice.current
+    ) {
         self.defaults = defaults
         self.currentOutput = currentOutput
         output = currentOutput()
         if let data = defaults.data(forKey: "controls.v1"),
-           let saved = try? JSONDecoder().decode(Controls.self, from: data) {
+            let saved = try? JSONDecoder().decode(Controls.self, from: data)
+        {
             prefs = saved
-        } else { prefs = Controls() }
+        } else {
+            prefs = Controls()
+        }
         do {
             audio = try Audio(at: Bundle.main.resourceURL!)
             audio?.onChange = { [weak self] in self?.update() }
@@ -115,9 +122,9 @@ final class Studio: ObservableObject {
         global = input.global
         // macOS can grant permission while the popover is closed. Retry until
         // the event tap and audio route are both ready, without prompting again.
-        let retryOutput = (observeOutput && (output == nil || outputMonitor?.registered != true)) ||
-            (visible && output?.name == nil) ||
-            (restricted && shouldRun && audio?.running == false)
+        let retryOutput =
+            (observeOutput && (output == nil || outputMonitor?.registered != true))
+            || (visible && output?.name == nil) || (restricted && shouldRun && audio?.running == false)
         if retryOutput || waitingForInput {
             if retry == nil {
                 retry = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in
@@ -139,15 +146,17 @@ final class Studio: ObservableObject {
             CGRequestListenEventAccess()
         }
         update()
-        if waitingForInput, let url = URL(string:"x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent") {
+        if waitingForInput,
+            let url = URL(
+                string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent")
+        {
             NSWorkspace.shared.open(url)
         }
     }
 
     func setLogin(_ enabled: Bool) {
         do {
-            if enabled { try SMAppService.mainApp.register() }
-            else { try SMAppService.mainApp.unregister() }
+            if enabled { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
             login = SMAppService.mainApp.status == .enabled
             if SMAppService.mainApp.status == .requiresApproval {
                 SMAppService.openSystemSettingsLoginItems()
@@ -164,17 +173,17 @@ final class Studio: ObservableObject {
             pulse = true
             let reset = DispatchWorkItem { [weak self] in self?.pulse = false }
             bounce = reset
-            DispatchQueue.main.asyncAfter(deadline: .now()+0.068, execute: reset)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.068, execute: reset)
         }
     }
 
     func tap() {
         guard prefs.enabled, !waitingForBluetooth else { return }
-        hit(38,false)
+        hit(38, false)
         tapReturn?.cancel()
-        let release = DispatchWorkItem { [weak self] in self?.hit(38,true) }
+        let release = DispatchWorkItem { [weak self] in self?.hit(38, true) }
         tapReturn = release
-        DispatchQueue.main.asyncAfter(deadline: .now()+0.065, execute: release)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.065, execute: release)
     }
 
     func select(_ sound: Switch) {
@@ -191,19 +200,25 @@ final class Studio: ObservableObject {
     }
 
     func demo() {
-        if playing { stopPreview(); return }
+        if playing {
+            stopPreview()
+            return
+        }
         prefs.enabled = true
         guard !waitingForBluetooth else { return }
         playing = true
         preview = Task { @MainActor [weak self] in
             // A short, repeatable pattern makes side-by-side comparisons easy.
-            for (key,gap) in [(0,58),(3,39),(8,74),(40,44),(49,140),(34,36),(38,55),(37,60),(12,38),(36,200)] {
+            for (key, gap) in [
+                (0, 58), (3, 39), (8, 74), (40, 44), (49, 140), (34, 36), (38, 55), (37, 60), (12, 38),
+                (36, 200),
+            ] {
                 guard !Task.isCancelled else { return }
-                self?.hit(UInt32(key),false)
+                self?.hit(UInt32(key), false)
                 try? await Task.sleep(nanoseconds: 66_000_000)
                 guard !Task.isCancelled else { return }
-                self?.hit(UInt32(key),true)
-                try? await Task.sleep(nanoseconds: UInt64(gap)*1_000_000)
+                self?.hit(UInt32(key), true)
+                try? await Task.sleep(nanoseconds: UInt64(gap) * 1_000_000)
             }
             if !Task.isCancelled { self?.playing = false }
         }
