@@ -1,0 +1,13 @@
+Keyboard sounds from Mechvibes (https://mechvibes.com)
+Copyright (c) Hai Nguyen, CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+https://github.com/hainguyents13/mechvibes/tree/f36dceaf3143cbcbf26835f76aaa18e665667397/soundpacks/keyboard
+
+Pado adapts the built-in recordings. Samples were downmixed, trimmed,
+filtered, faded, normalized and resampled to 48 kHz. Playback varies
+pitch, amplitude and stereo position. See Mechvibes-LICENSE.txt.
+
+Pebble  ·  topre-purple-hybrid-pbt
+Walnut  ·  cherrymx-black-pbt
+Linen   ·  cherrymx-brown-pbt
+Glacier ·  cherrymx-blue-abs

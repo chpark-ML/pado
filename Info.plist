@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+    <key>CFBundleIdentifier</key><string>local.pado.keys</string>
+    <key>CFBundleName</key><string>Pado</string>
+    <key>CFBundleExecutable</key><string>Pado</string>
+    <key>CFBundleIconFile</key><string>Pado.icns</string>
+    <key>CFBundlePackageType</key><string>APPL</string>
+    <key>CFBundleShortVersionString</key><string>1.0</string>
+    <key>CFBundleVersion</key><string>1</string>
+    <key>NSHighResolutionCapable</key><true/>
+    <key>LSMinimumSystemVersion</key><string>14.0</string>
+    <key>LSUIElement</key><true/>
+    <key>NSInputMonitoringUsageDescription</key><string>다른 앱에서 키를 누르거나 뗄 때 타건음을 재생합니다. 입력 내용은 저장하거나 전송하지 않습니다.</string>
+</dict></plist>

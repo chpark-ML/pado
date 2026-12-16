@@ -1,0 +1,254 @@
+import SwiftUI
+
+private struct PressStyle: ButtonStyle {
+    @Environment(\.isEnabled) var enabled
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .opacity(enabled ? (configuration.isPressed ? 0.70 : 1) : 0.45)
+            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            .contentShape(Rectangle())
+    }
+}
+
+private struct Dial: View {
+    let symbol: String
+    let title: String
+    let color: Color
+    @Binding var value: Double
+    var bipolar = false
+    let ended: () -> Void
+    private var fraction: Double { bipolar ? (value+4)/8 : value }
+    private var number: String {
+        bipolar ? String(format: "%+.1f", value) : "\(Int((value*100).rounded()))%"
+    }
+    private func change(_ position: Double) {
+        let x = max(0,min(position,1))
+        value = bipolar ? ((x*8-4)*10).rounded()/10 : (x*100).rounded()/100
+    }
+    var body: some View {
+        HStack(spacing: 9) {
+            Image(systemName:symbol).font(.system(size:13,weight:.medium))
+                .frame(width:19).foregroundStyle(Color.quiet)
+            Text(title).font(.system(size:13,weight:.medium)).frame(width:61,alignment:.leading)
+            GeometryReader { geo in
+                let width = max(1,geo.size.width-12)
+                let fill = CGFloat(fraction)*width
+                ZStack(alignment:.leading) {
+                    Capsule().fill(.white.opacity(0.13)).frame(width:width,height:4).offset(x:6)
+                    Capsule().fill(color)
+                        .frame(width: bipolar ? abs(fill-width/2) : fill, height:4)
+                        .offset(x:6+(bipolar ? min(fill,width/2) : 0))
+                    Circle().fill(.white).frame(width:12,height:12)
+                        .shadow(color:.black.opacity(0.35),radius:2,y:1).offset(x:fill)
+                }
+                .frame(width:geo.size.width,height:geo.size.height,alignment:.leading)
+                .contentShape(Rectangle())
+                .gesture(DragGesture(minimumDistance:0).onChanged { point in
+                    change((point.location.x-6)/width)
+                }.onEnded { _ in ended() })
+            }.frame(height:24)
+            Text(number).font(.system(size:12,weight:.medium,design:.monospaced))
+                .foregroundStyle(Color.quiet).frame(width:43, alignment:.trailing)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(title).accessibilityValue(number)
+        .accessibilityAdjustableAction { direction in
+            change(fraction+(direction == .increment ? 0.05 : -0.05))
+            ended()
+        }
+    }
+}
+
+struct Panel: View {
+    @ObservedObject var model: Studio
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    var sound: Switch { model.sound }
+    var accent: Color { sound.accent }
+    private var status: String {
+        if let problem = model.problem { return problem }
+        if !model.prefs.enabled { return "타건음 일시 정지" }
+        if model.blocked { return "이 앱에서 자동 음소거 중" }
+        if model.global { return "모든 앱에서 재생 중" }
+        if model.settings && !model.prefs.everywhere { return "Pado 안에서만 재생 중" }
+        return model.prefs.everywhere ? "입력 모니터링 확인" : "다른 앱에서도 듣기"
+    }
+
+    var body: some View {
+        VStack(spacing:0) {
+            header
+            if model.settings { settings.frame(height:430) } else { instrument }
+            Spacer(minLength:0)
+            Divider().overlay(.white.opacity(0.04))
+            footer
+        }
+        .padding(.horizontal,18)
+        .frame(width:368,height:548)
+        .background(Color.ink)
+        .foregroundStyle(Color.white)
+        .buttonStyle(PressStyle())
+        .tint(accent)
+        .environment(\.colorScheme,.dark)
+    }
+
+    private var header: some View {
+        HStack(spacing:10) {
+            if model.settings {
+                Button { model.settings = false } label: {
+                    Label("설정", systemImage:"chevron.left").font(.system(size:15,weight:.semibold))
+                }.help("타건음으로 돌아가기")
+            } else {
+                WaveMark().stroke(accent,style:StrokeStyle(lineWidth:2.4,lineCap:.round))
+                    .frame(width:21,height:18)
+                Text("Pado").font(.system(size:20,weight:.bold,design:.rounded))
+            }
+            Spacer()
+            if !model.settings {
+                Button {
+                    model.settings = true
+                    model.stopPreview()
+                } label: {
+                    Image(systemName:"gearshape").font(.system(size:16,weight:.medium))
+                        .foregroundStyle(Color.quiet).frame(width:28,height:28)
+                }.help("설정").accessibilityLabel("설정")
+            }
+            Toggle("타건음",isOn:$model.prefs.enabled).labelsHidden().toggleStyle(.switch)
+                .controlSize(.small).help("타건음 켜기 또는 끄기")
+        }.frame(height:57)
+    }
+
+    private var instrument: some View {
+        VStack(spacing:0) {
+            ZStack(alignment:.bottomLeading) {
+                SoundField(sound:sound)
+                VStack {
+                    Keycap(sound:sound,size:100,pressed:model.pulse && !reduceMotion)
+                        .rotationEffect(.degrees(-10))
+                        .animation(.easeOut(duration:0.07),value:model.pulse)
+                        .padding(.top,17)
+                    Spacer()
+                }.frame(maxWidth:.infinity)
+                HStack(alignment:.center) {
+                    VStack(alignment:.leading,spacing:3) {
+                        Text(sound.name).font(.system(size:24,weight:.semibold,design:.rounded))
+                        Text("\(sound.source)  ·  \(sound.type)").font(.system(size:12,weight:.medium))
+                            .foregroundStyle(.white.opacity(0.7))
+                    }
+                    Spacer()
+                    Button { model.demo() } label: {
+                        Image(systemName:model.playing ? "stop.fill" : "play.fill")
+                            .font(.system(size:15,weight:.bold)).offset(x:model.playing ? 0 : 1)
+                            .foregroundStyle(Color.ink).frame(width:40,height:40)
+                            .background(accent,in:Circle())
+                    }
+                    .help("타건음 미리 듣기").accessibilityLabel(model.playing ? "정지" : "미리 듣기")
+                }.padding(.horizontal,17).padding(.bottom,15)
+            }
+            .frame(height:184)
+            .clipShape(RoundedRectangle(cornerRadius:17,style:.continuous))
+            .overlay(RoundedRectangle(cornerRadius:17,style:.continuous).strokeBorder(.white.opacity(0.08)))
+            HStack(spacing:8) {
+                ForEach(Switch.allCases) { item in
+                    let chosen = item == sound
+                    Button { model.select(item) } label: {
+                        VStack(spacing:7) {
+                            Keycap(sound:item,size:31,mini:true)
+                            Text(item.name).font(.system(size:11,weight:.medium,design:.rounded))
+                                .foregroundStyle(chosen ? accent : .quiet)
+                        }
+                        .frame(maxWidth:.infinity).frame(height:72)
+                        .background(chosen ? accent.opacity(0.09) : Color.white.opacity(0.04),
+                                    in:RoundedRectangle(cornerRadius:12))
+                        .overlay(RoundedRectangle(cornerRadius:12)
+                            .strokeBorder(chosen ? accent.opacity(0.8) : Color.white.opacity(0.035)))
+                    }.help(item.source).accessibilityLabel(item.name)
+                    .accessibilityAddTraits(chosen ? .isSelected : [])
+                }
+            }.padding(.top,12)
+            VStack(spacing:10) {
+                Dial(symbol:"speaker.wave.2.fill", title:"음량",color:accent,value:$model.prefs.volume,ended:model.tap)
+                Dial(symbol:"waveform", title:"음높이",color:accent,value:$model.prefs.pitch,bipolar:true,ended:model.tap)
+                Dial(symbol:"arrow.up.to.line", title:"키 뗄 때",color:accent,value:$model.prefs.release,ended:model.tap)
+                Dial(symbol:"hifispeaker.2", title:"좌우 폭",color:accent,value:$model.prefs.width,ended:model.tap)
+            }.padding(.top,20)
+        }
+    }
+
+    private func option(_ title: String, _ state: Binding<Bool>) -> some View {
+        HStack {
+            Text(title)
+            Spacer()
+            Toggle(title,isOn:state).labelsHidden()
+        }
+    }
+
+    private var settings: some View {
+        VStack(alignment:.leading,spacing:17) {
+            VStack(alignment:.leading,spacing:12) {
+                option("다른 앱에서도 듣기",Binding(get:{model.prefs.everywhere},set:{ value in
+                    if value { model.connect() } else { model.prefs.everywhere = false }
+                }))
+                Text("입력 모니터링을 허용하면 다른 앱에서도 소리가 납니다. 키 위치만 사용하며 입력 내용을 저장하거나 전송하지 않습니다.")
+                    .font(.system(size:12)).foregroundStyle(Color.quiet).fixedSize(horizontal:false,vertical:true)
+                if model.prefs.everywhere && !model.global && !model.blocked && model.prefs.enabled {
+                    Button("권한 확인 및 연결",action:model.connect).foregroundStyle(accent)
+                    Text("허용 후에도 연결되지 않으면 Pado를 다시 여세요.")
+                        .font(.caption).foregroundStyle(Color.quiet)
+                }
+            }.padding(15).background(.white.opacity(0.05),in:RoundedRectangle(cornerRadius:14))
+            option("Shift · ⌘ 등 보조 키 소리",$model.prefs.modifiers)
+            HStack {
+                Text("자동 음소거 앱")
+                Spacer()
+                Menu {
+                    Text("실행 중인 앱에서 선택")
+                    ForEach(model.appChoices.keys.sorted { (model.appChoices[$0] ?? "") < (model.appChoices[$1] ?? "") }, id: \.self) { id in
+                        Toggle(model.appChoices[id] ?? id, isOn: Binding(
+                            get: { model.prefs.mutedApps?[id] != nil },
+                            set: { model.muteApp(id,$0) }))
+                    }
+                } label: {
+                    Text(model.prefs.mutedApps?.isEmpty != false ? "선택" : "\(model.prefs.mutedApps?.count ?? 0)개")
+                }.frame(width:90).onAppear { model.loadAppChoices() }
+            }
+            option("로그인할 때 열기",Binding(get:{model.login},set:model.setLogin))
+            Divider()
+            Button {
+                model.prefs.volume = 0.40
+                model.prefs.width = 0.46
+                model.prefs.pitch = 0
+                model.prefs.release = 0.48
+                model.tap()
+            } label: { Label("소리 설정 초기화",systemImage:"arrow.counterclockwise") }
+            Spacer(minLength:0)
+            VStack(alignment:.leading, spacing:6) {
+                Text("Pado   1.0").font(.system(size:13,weight:.bold,design:.rounded))
+                Button {
+                    if let url = Bundle.main.url(forResource:"Credits",withExtension:"txt") {
+                        NSWorkspace.shared.open(url)
+                    }
+                } label: { Text("Keyboard sounds from Mechvibes  ·  CC BY 4.0  ↗")
+                    .font(.system(size:12)).foregroundStyle(Color.quiet) }
+            }.padding(.bottom,9)
+        }.font(.system(size:13,weight:.medium)).toggleStyle(.switch).controlSize(.small)
+    }
+
+    private var footer: some View {
+        HStack {
+            Button {
+                if !model.prefs.enabled { model.prefs.enabled = true }
+                else if model.prefs.everywhere && !model.global { model.connect() }
+                else { model.settings.toggle() }
+            } label: {
+                HStack(spacing:8) {
+                    Circle().fill(model.global ? accent : Color.quiet).frame(width:6,height:6)
+                    Text(status).font(.system(size:12,weight:.medium))
+                    Image(systemName:"chevron.right").font(.system(size:9,weight:.bold))
+                }.foregroundStyle(model.global ? accent : .quiet).frame(height:34)
+            }
+            Spacer()
+            Button { NSApp.terminate(nil) } label: {
+                Image(systemName:"power").foregroundStyle(Color.quiet).frame(width:26,height:28)
+            }.help("Pado 종료").accessibilityLabel("Pado 종료")
+        }.frame(height:48)
+    }
+}
