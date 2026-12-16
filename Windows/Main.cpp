@@ -12,6 +12,8 @@ namespace {
 constexpr UINT TrayEvent = WM_APP + 1;
 constexpr int Refresh = 1, Pulse = 2, Pattern = 3;
 constexpr wchar_t ClassName[] = L"Pado.Keyboard.Desktop";
+// Tray and settings menu items.
+enum Command : UINT_PTR { OpenPanel = 1, ToggleSound, ToggleBackground, ResetSound, About, Quit };
 const UINT taskbarCreated = RegisterWindowMessageW(L"TaskbarCreated");
 const wchar_t settings[] = L"Software\\Pado\\Keyboard";
 const wchar_t *levelNames[] = {L"Volume", L"Pitch", L"Release", L"Width"};
@@ -171,16 +173,16 @@ void toggle(HWND hwnd) {
 }
 void menu(HWND hwnd) {
     HMENU popup = CreatePopupMenu();
-    auto check = [&](int id, const wchar_t *name, bool enabled) {
+    auto check = [&](Command id, const wchar_t *name, bool enabled) {
         AppendMenuW(popup, MF_STRING | (enabled ? MF_CHECKED : MF_UNCHECKED), id, name);
     };
-    AppendMenuW(popup, MF_STRING, 1, L"Pado 열기");
-    check(2, L"타건음 켜기", panel.enabled);
-    check(3, L"백그라운드에서 재생", panel.background);
-    AppendMenuW(popup, MF_STRING, 4, L"소리 설정 초기화");
+    AppendMenuW(popup, MF_STRING, OpenPanel, L"Pado 열기");
+    check(ToggleSound, L"타건음 켜기", panel.enabled);
+    check(ToggleBackground, L"백그라운드에서 재생", panel.background);
+    AppendMenuW(popup, MF_STRING, ResetSound, L"소리 설정 초기화");
     AppendMenuW(popup, MF_SEPARATOR, 0, nullptr);
-    AppendMenuW(popup, MF_STRING, 5, L"정보 및 음원 출처");
-    AppendMenuW(popup, MF_STRING, 6, L"Pado 종료");
+    AppendMenuW(popup, MF_STRING, About, L"정보 및 음원 출처");
+    AppendMenuW(popup, MF_STRING, Quit, L"Pado 종료");
     POINT pt;
     GetCursorPos(&pt);
     SetForegroundWindow(hwnd);
@@ -189,14 +191,14 @@ void menu(HWND hwnd) {
     DestroyMenu(popup);
     PostMessageW(hwnd, WM_NULL, 0, 0);
     switch (choice) {
-    case 1: show(hwnd); return;
-    case 2: toggle(hwnd); return;
-    case 3: panel.background = !panel.background; break;
-    case 4:
+    case OpenPanel: show(hwnd); return;
+    case ToggleSound: toggle(hwnd); return;
+    case ToggleBackground: panel.background = !panel.background; break;
+    case ResetSound:
         panel.bank = PADO_DEFAULT_PRESET;
         fromLevels(pado_default_levels(), panel.levels);
         break;
-    case 5:
+    case About:
         MessageBoxW(hwnd,
                     L"백그라운드 재생 시 다른 앱에서도 키 위치에 따라 소리를 냅니다. "
                     L"입력 내용을 저장하거나 전송하지 않습니다.\n\n"
@@ -205,47 +207,46 @@ void menu(HWND hwnd) {
                     L"원본 녹음을 편집하고 음량, 길이, 음색을 조절했습니다.",
                     L"Pado", MB_OK);
         return;
-    case 6: DestroyWindow(hwnd); return;
+    case Quit: DestroyWindow(hwnd); return;
     default: return;
     }
     sync(hwnd);
     saveSettings();
 }
 void slide(HWND hwnd, int x) {
-    double fraction = std::clamp(double(x - trackLeft) / (trackRight - trackLeft), 0., 1.);
+    double fraction = std::clamp(
+        double(x - layout::trackLeft) / (layout::trackRight - layout::trackLeft), 0., 1.);
     double level = drag == 0 ? pado_volume_at(fraction) : fraction;
     panel.levels[drag] = int(std::round(level * 100));
     paint(hwnd);
 }
 void click(HWND hwnd, int x, int y) {
+    using layout::Target;
     panel.focus = -1;
-    if (y < 54) {
-        if (x >= 327)
-            hide(hwnd);
-        else if (x >= 265)
-            toggle(hwnd);
-        else if (x >= 204)
-            menu(hwnd);
-        else {
-            ReleaseCapture();
-            SendMessageW(hwnd, WM_NCLBUTTONDOWN, HTCAPTION, 0);
-        }
-    } else if (y >= 57 && y <= 253 && x >= 18 && x <= 366)
-        toggleDemo(hwnd);
-    else if (y >= 267 && y <= 423 && x >= 18 && x <= 366)
-        choose(hwnd, pado_display_order(4 * ((y - 267) / 82) + (x - 18) / 89));
-    else if (y >= firstRow - 16 && y <= firstRow + rowHeight * 3 + 16 && x >= trackLeft - 10 &&
-             x <= trackRight + 10) {
-        drag = (y - firstRow + rowHeight / 2) / rowHeight;
+    layout::Hit hit = layout::hitTest(x, y);
+    switch (hit.target) {
+    case Target::Drag:
+        ReleaseCapture();
+        SendMessageW(hwnd, WM_NCLBUTTONDOWN, HTCAPTION, 0);
+        break;
+    case Target::Settings: menu(hwnd); break;
+    case Target::Switch: toggle(hwnd); break;
+    case Target::Hide: hide(hwnd); break;
+    case Target::Demo: toggleDemo(hwnd); break;
+    case Target::Preset: choose(hwnd, pado_display_order(hit.index)); break;
+    case Target::Slider:
+        drag = hit.index;
         SetCapture(hwnd);
         slide(hwnd, x);
-    } else if (y >= 602) {
-        if (x >= 300)
-            DestroyWindow(hwnd);
-        else if (!panel.enabled)
+        break;
+    case Target::Status:
+        if (!panel.enabled)
             toggle(hwnd);
         else
             menu(hwnd);
+        break;
+    case Target::Quit: DestroyWindow(hwnd); break;
+    case Target::None: break;
     }
 }
 void keyCommand(HWND hwnd, WPARAM key) {
@@ -334,8 +335,8 @@ LRESULT CALLBACK procedure(HWND hwnd, UINT msg, WPARAM w, LPARAM l) {
     case WM_DPICHANGED: {
         scale = HIWORD(w) / 96.f;
         auto rect = reinterpret_cast<RECT *>(l);
-        SetWindowPos(hwnd, nullptr, rect->left, rect->top, int(Width * scale), int(Height * scale),
-                     SWP_NOZORDER | SWP_NOACTIVATE);
+        SetWindowPos(hwnd, nullptr, rect->left, rect->top, int(layout::width * scale),
+                     int(layout::height * scale), SWP_NOZORDER | SWP_NOACTIVATE);
         return 0;
     }
     case WM_PAINT: {
@@ -399,7 +400,7 @@ int smoke() {
         }
         if (!(left > right && right > 0)) return 3;
     }
-    Gdiplus::Bitmap image(Width * 2, Height * 2, PixelFormat32bppPARGB);
+    Gdiplus::Bitmap image(layout::width * 2, layout::height * 2, PixelFormat32bppPARGB);
     {
         Gdiplus::Graphics g(&image);
         g.ScaleTransform(2, 2);
@@ -429,8 +430,8 @@ int run(HINSTANCE instance, bool test) {
     if (!RegisterClassW(&wc)) return 5;
     RECT area;
     SystemParametersInfoW(SPI_GETWORKAREA, 0, &area, 0);
-    scale = std::min(GetDpiForSystem() / 96.f, (area.bottom - area.top - 16.f) / Height);
-    int width = int(Width * scale), height = int(Height * scale);
+    scale = std::min(GetDpiForSystem() / 96.f, (area.bottom - area.top - 16.f) / layout::height);
+    int width = int(layout::width * scale), height = int(layout::height * scale);
     HWND hwnd = CreateWindowExW(WS_EX_TOOLWINDOW, ClassName, windowName, WS_POPUP,
                                 area.right - width - 14, area.bottom - height - 10, width, height,
                                 nullptr, nullptr, instance, nullptr);

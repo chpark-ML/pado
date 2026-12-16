@@ -43,9 +43,9 @@ run(cxx,'-std=c++17',*flags,'-DUNICODE','-D_UNICODE','-DNOMINMAX','-D_WIN32_WINN
     '-lgdiplus','-lshell32','-ladvapi32','-lole32','-luuid','-lgdi32','-luser32','-o',exe)
 if args.test:
     run(cc,'-std=c11',*flags,'-static','Tests/MixerTests.c',*core,'-o',out/'MixerTests.exe')
-    run(cxx,'-std=c++17',*flags,'-static','Tests/WindowsKeys.cpp','-o',out/'WindowsKeys.exe')
+    run(cxx,'-std=c++17',*flags,'-static','Tests/WindowsTests.cpp','-o',out/'WindowsTests.exe')
     run(out/'MixerTests.exe')
-    run(out/'WindowsKeys.exe')
+    run(out/'WindowsTests.exe')
     run(exe,'--self-test')
     print('Windows smoke test passed')
 with zipfile.ZipFile('dist/Pado-Windows-x64.zip','w',zipfile.ZIP_DEFLATED) as archive:

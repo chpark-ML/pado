@@ -2,8 +2,8 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 mkdir -p .build
-clang++ -std=c++17 -Wall -Wextra -Werror Tests/WindowsKeys.cpp -o .build/WindowsKeys
-.build/WindowsKeys
+clang++ -std=c++17 -Wall -Wextra -Werror Tests/WindowsTests.cpp -o .build/WindowsTests
+.build/WindowsTests
 clang -std=c11 -O2 -Wall -Wextra -Werror -fsanitize=address,undefined \
     Core/Mixer.c Core/Presets.c Tests/MixerTests.c -o .build/MixerTests
 .build/MixerTests

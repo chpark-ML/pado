@@ -7,10 +7,9 @@
 #include <cwchar>
 #include <string>
 #include "../Core/Presets.h"
+#include "Layout.h"
 #include "Text.h"
 
-constexpr int Width = 384, Height = 662;
-constexpr int trackLeft = 125, trackRight = 305, firstRow = 454, rowHeight = 37;
 constexpr wchar_t windowName[] = L"Pado";
 
 // Slider values in the order volume, pitch, release, width. Volume is a percent gain
@@ -115,6 +114,7 @@ inline void cap(Graphics &g, int id, float x, float y, float s, bool small, bool
     g.Restore(state);
 }
 inline void draw(Graphics &g, const Panel &p) {
+    using namespace layout;
     g.SetPageUnit(UnitPixel);
     g.Clear(rgb(0x15161b));
     g.SetSmoothingMode(SmoothingModeAntiAlias);
@@ -128,7 +128,7 @@ inline void draw(Graphics &g, const Panel &p) {
     g.FillEllipse(p.enabled ? &dark : &whiteBrush, p.enabled ? 294 : 277, 22, 14, 14);
     Pen line(rgb(gray), 1.6f);
     g.DrawLine(&line, 342, 29, 356, 29); // hide to tray
-    box(g, 18, 57, 348, 196, 17, 0x252932, 0x13151b, 0x343942);
+    box(g, left, heroTop, right - left, heroBottom - heroTop, 17, 0x252932, 0x13151b, 0x343942);
     for (int i = 0; i < 24; i++) {
         float v = i / 23.f;
         Pen wave(rgb(t.accent, static_cast<BYTE>(25 + 47 * v)), .9f);
@@ -150,17 +150,18 @@ inline void draw(Graphics &g, const Panel &p) {
     else
         g.FillPolygon(&dark, triangle, 3);
     for (unsigned tile = 0; tile < PADO_BANK_COUNT; tile++) {
-        int i = pado_display_order(tile), x = 18 + (tile % 4) * 89, y = 267 + (tile / 4) * 82;
+        int i = pado_display_order(tile);
+        int x = left + (tile % columns) * tileStepX, y = gridTop + (tile / columns) * tileStepY;
         bool selected = i == p.bank;
         DWORD bg = selected ? 0x2c3138 : 0x202129;
-        box(g, x, y, 81, 74, 12, bg, bg, selected ? t.accent : 0x2b2d34);
+        box(g, x, y, tileWidth, tileHeight, 12, bg, bg, selected ? t.accent : 0x2b2d34);
         cap(g, i, x + 40, y + 18, 25, true);
         text(g, theme(i).name.c_str(), x, y + 32, 81, 19, 12, white, true, StringAlignmentCenter);
         text(g, theme(i).character.c_str(), x, y + 50, 81, 17, 11, selected ? t.accent : gray,
              false, StringAlignmentCenter);
     }
     const wchar_t *labels[] = {L"음량", L"음높이", L"키 뗄 때", L"좌우 폭"};
-    for (int i = 0; i < 4; i++) {
+    for (int i = 0; i < sliders; i++) {
         int y = firstRow + i * rowHeight;
         text(g, labels[i], 20, y - 15, 94, 30, 13, white, true);
         double position = i == 0 ? pado_volume_position(p.levels[i] * .01) : p.levels[i] * .01;
@@ -179,7 +180,7 @@ inline void draw(Graphics &g, const Panel &p) {
         text(g, value, 313, y - 15, 53, 30, 13, gray, false, StringAlignmentFar);
     }
     Pen rule(rgb(0x333541), 1);
-    g.DrawLine(&rule, 18, 597, 366, 597);
+    g.DrawLine(&rule, left, footerRule, right, footerRule);
     const wchar_t *status = !p.enabled      ? L"일시 정지"
                             : !p.listening  ? L"키보드 연결 실패"
                             : !p.audioReady ? L"오디오 연결 중"
@@ -190,7 +191,7 @@ inline void draw(Graphics &g, const Panel &p) {
     text(g, L"종료", 302, 612, 60, 34, 13, gray, false, StringAlignmentCenter);
     if (p.focus >= 0) {
         Pen ring(rgb(t.accent), 1.5f);
-        if (p.focus < 4)
+        if (p.focus < sliders)
             g.DrawRectangle(&ring, 17, firstRow + rowHeight * p.focus - 16, 350, 32);
         else
             g.DrawRectangle(&ring, 300, 186, 52, 52);
