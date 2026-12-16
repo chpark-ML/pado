@@ -6,7 +6,8 @@ cd "$(dirname "$0")"
 mkdir -p .build
 clang++ -std=c++17 -Wall -Wextra -Werror Tests/WindowsTests.cpp -o .build/WindowsTests
 .build/WindowsTests
-clang -std=c11 -O2 -Wall -Wextra -Werror -fsanitize=address,undefined \
+# No fused multiply-add, so the demo renders the same bytes on Apple silicon and Intel.
+clang -std=c11 -O2 -ffp-contract=off -Wall -Wextra -Werror -fsanitize=address,undefined \
     Core/Mixer.c Core/Presets.c Tests/MixerTests.c -o .build/MixerTests
 .build/MixerTests
 if [[ "${1:-}" == "--update-demo" ]]; then
