@@ -135,9 +135,30 @@ static void volumeTest(PadoMixer *m) {
     }
 }
 
+// 16-bit stereo PCM at 48 kHz. All supported platforms are little-endian.
+static void wav_header(FILE *out, uint32_t data_bytes) {
+    const uint32_t riff_bytes = 36 + data_bytes, fmt_bytes = 16, rate = 48000, byte_rate = rate * 4;
+    const uint16_t pcm = 1, channels = 2, block = 4, bits = 16;
+    fwrite("RIFF", 1, 4, out);
+    fwrite(&riff_bytes, 4, 1, out);
+    fwrite("WAVEfmt ", 1, 8, out);
+    fwrite(&fmt_bytes, 4, 1, out);
+    fwrite(&pcm, 2, 1, out);
+    fwrite(&channels, 2, 1, out);
+    fwrite(&rate, 4, 1, out);
+    fwrite(&byte_rate, 4, 1, out);
+    fwrite(&block, 2, 1, out);
+    fwrite(&bits, 2, 1, out);
+    fwrite("data", 1, 4, out);
+    fwrite(&data_bytes, 4, 1, out);
+}
+
+// Renders the comparison WAV: the demo phrase once per preset, in two-second slots.
 static void demo(PadoMixer *m) {
-    FILE *out = fopen(".build/demo.s16le", "wb");
+    FILE *out = fopen(".build/Pado-demo.wav", "wb");
     assert(out);
+    const uint32_t data_bytes = PADO_BANK_COUNT * 2000 * 48 * 4;
+    wav_header(out, data_bytes);
     // Louder than the app default so the comparison is easy to hear.
     PadoLevels levels = pado_default_levels();
     levels.volume = .55;
@@ -162,6 +183,7 @@ static void demo(PadoMixer *m) {
         for (unsigned i = 0; i < (2000 - ms) * 48; i++)
             fwrite(&zero, 4, 1, out);
     }
+    assert(ftell(out) == (long)(44 + data_bytes));
     fclose(out);
 }
 
