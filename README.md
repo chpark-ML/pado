@@ -121,9 +121,11 @@ AirPods을 벗는 등 Mac의 기본 출력이 내장 스피커, 모니터, 유�
 ```
 
 - 빌드한 맥의 아키텍처에 맞춰 로컬 서명합니다. 공증된 배포판이 아닙니다. 다시 빌드한 뒤 입력 모니터링이 동작하지 않으면 [입력 모니터링 권한을 복구](#macos에서-입력-모니터링-권한-복구)하세요.
-- 테스트는 C 믹서, 1,600개 음원, 좌우 배치, 과부하 처리, 일시 정지, 실제 AVAudioEngine 오프라인 렌더링과 시작을 검사합니다. 비교용 WAV도 갱신합니다. Python 3가 필요합니다.
+- 테스트는 C 믹서와 프리셋 표, 1,600개 음원, 좌우 배치, 과부하 처리, 일시 정지, Windows 키 매핑과 클릭 영역, 실제 AVAudioEngine 오프라인 렌더링과 시작을 검사합니다. 새로 렌더링한 비교용 WAV가 `Pado-demo.wav`와 다르면 실패합니다. 소리를 의도적으로 바꿨다면 `./test.sh --update-demo`로 갱신합니다.
+- 프리셋의 이름, 튜닝, 색, 표시 순서, 기본값과 데모 패턴은 두 앱과 테스트가 함께 읽는 `Core/Presets.c`에 있습니다. 프리셋을 추가하려면 표 끝에 행을 넣고 `Resources/<이름>.bank`를 추가한 뒤 `Core/Mixer.h`의 `PADO_BANK_COUNT`를 올립니다. 저장된 설정이 행 번호를 쓰므로 기존 행의 순서는 바꾸지 않습니다.
 - `python3 Tools/prepare.py`는 원본을 다시 내려받아 PCM 음원 뱅크를 생성합니다. NumPy와 FFmpeg가 필요합니다. `Tools/icon.sh`는 SwiftUI 디자인에서 아이콘과 개발용 미리보기를 생성합니다.
-- `Tools/compiler.sh`는 일부 Command Line Tools의 SwiftBridging 선언 중복을 감지하면 현재 빌드에만 가상 파일 오버레이를 적용합니다.
+- `Tools/compiler.sh`는 `build.sh`와 유니버설 `dist/Pado-macOS.zip`을 만드는 `Tools/release-mac.sh`가 함께 쓰는 컴파일과 번들 단계를 정의합니다. 일부 Command Line Tools의 SwiftBridging 선언 중복을 감지하면 현재 빌드에만 가상 파일 오버레이를 적용합니다.
+- 코드 형식은 `xcrun clang-format -i <파일>`과 `xcrun swift-format format -i --configuration .swift-format <파일>`로 맞춥니다.
 
 ## 음원 출처
 
