@@ -29,11 +29,17 @@ inline void fromLevels(PadoLevels levels, int (&slider)[4]) {
 
 struct Panel {
     InputSounds inputs;
-    bool enabled = true, background = true;
+    bool enabled = true, background = true, mouseTab = false;
     int bank = PADO_DEFAULT_PRESET;
     int levels[4];
     bool pressed = false, demo = false, audioReady = false, listening = false;
     int focus = -1;
+    PointerLevels &pointer(int index) { return index ? inputs.scroll : inputs.click; }
+    int &level(int index) {
+        if (!mouseTab) return levels[index];
+        auto &group = pointer(index / 2);
+        return index % 2 ? group.pitch : group.volume;
+    }
     Panel() { fromLevels(pado_default_levels(), levels); }
 };
 
@@ -115,6 +121,58 @@ inline void cap(Graphics &g, int id, float x, float y, float s, bool small, bool
         mark(g, 0, -9, 36, t.shadow);
     g.Restore(state);
 }
+inline void toggleSwitch(Graphics &g, int x, int y, bool on, DWORD accent) {
+    DWORD fill = on ? accent : 0x515462;
+    box(g, x, y, 38, 20, 10, fill, fill);
+    SolidBrush knob(rgb(on ? 0x17181d : white));
+    g.FillEllipse(&knob, x + (on ? 21 : 3), y + 3, 14, 14);
+}
+
+inline void drawPointer(Graphics &g, const Panel &p) {
+    using namespace layout;
+    SolidBrush dim(rgb(0x40424d)), knob(rgb(white)), dark(rgb(0x17181d));
+    text(g, L"마우스와 트랙패드에 같은 소리가 적용됩니다.", left, 100, 350, 26, 12, gray);
+    for (int i = 0; i < 2; i++) {
+        const auto &levels = i ? p.inputs.scroll : p.inputs.click;
+        int top = pointerTop + i * cardStep;
+        DWORD accent = pado_pointer_preset(levels.tone, i != 0)->accent;
+        SolidBrush tint(rgb(accent));
+        text(g, i ? L"스크롤" : L"클릭", left, top, 78, 32, 16, white, true);
+        g.FillEllipse(&tint, 88, top + 4, 24, 24);
+        Point play[] = {{97, top + 11}, {97, top + 21}, {105, top + 16}};
+        g.FillPolygon(&dark, play, 3);
+        toggleSwitch(g, right - 38, top + 6, levels.enabled, accent);
+        for (int j = 0; j < PADO_TONE_COUNT; j++) {
+            int x = left + j * tileStepX, y = top + tonesTop;
+            const auto &tone = *pado_pointer_preset(j, i != 0);
+            bool chosen = j == levels.tone;
+            DWORD bg = chosen ? 0x2c3138 : 0x202129;
+            box(g, x, y, tileWidth, tileHeight, 12, bg, bg, chosen ? accent : 0x2b2d34);
+            mark(g, x + 40, y + 18, 21, tone.accent);
+            text(g, widen(tone.name).c_str(), x, y + 31, tileWidth, 20, 13, white, true,
+                 StringAlignmentCenter);
+            text(g, widen(tone.character).c_str(), x, y + 51, tileWidth, 17, 11,
+                 chosen ? accent : gray, false, StringAlignmentCenter);
+        }
+        for (int j = 0; j < 2; j++) {
+            int y = pointerRow(2 * i + j);
+            text(g, j ? L"음높이" : L"음량", left, y - 15, 90, 30, 13, white, true);
+            int w = trackRight - trackLeft;
+            int pos = trackLeft + int(std::round(w * (j ? levels.pitch : levels.volume) * .01));
+            int base = j ? (trackLeft + trackRight) / 2 : trackLeft;
+            g.FillRectangle(&dim, trackLeft, y - 2, w, 4);
+            g.FillRectangle(&tint, std::min(base, pos), y - 2, std::abs(pos - base), 4);
+            g.FillEllipse(&knob, pos - 7, y - 7, 14, 14);
+            wchar_t label[16];
+            if (j)
+                swprintf(label, 16, L"%+.1f", levels.semitones());
+            else
+                swprintf(label, 16, L"%d%%", levels.volume);
+            text(g, label, 313, y - 15, 53, 30, 13, gray, false, StringAlignmentFar);
+        }
+    }
+}
+
 inline void draw(Graphics &g, const Panel &p) {
     using namespace layout;
     g.SetPageUnit(UnitPixel);
@@ -125,63 +183,80 @@ inline void draw(Graphics &g, const Panel &p) {
     mark(g, 31, 29, 21, t.accent);
     text(g, L"Pado", 49, 10, 92, 36, 21, white, true);
     text(g, L"설정", settingsX, 10, 50, 36, 13, gray, true, StringAlignmentCenter);
-    box(g, switchX, 19, 38, 20, 10, p.enabled ? t.accent : 0x515462,
-        p.enabled ? t.accent : 0x515462);
+    text(g, L"전체 소리", 192, 10, 81, 36, 12, gray, false, StringAlignmentCenter);
+    toggleSwitch(g, switchX, 19, p.enabled, t.accent);
     SolidBrush whiteBrush(rgb(white)), tint(rgb(t.accent)), dark(rgb(0x17181d));
-    g.FillEllipse(p.enabled ? &dark : &whiteBrush, switchX + (p.enabled ? 20 : 3), 22, 14, 14);
     Pen line(rgb(gray), 1.6f);
     g.DrawLine(&line, hideX, 29, hideX + 14, 29); // hide to tray
-    box(g, left, heroTop, right - left, heroBottom - heroTop, 17, 0x252932, 0x13151b, 0x343942);
-    for (int i = 0; i < 24; i++) {
-        float v = i / 23.f;
-        Pen wave(rgb(t.accent, static_cast<BYTE>(25 + 47 * v)), .9f);
-        GraphicsPath path;
-        for (int j = 0; j < 344; j += 2) {
-            auto at = [v](int n) { return 100 + v * 55 + 30 * std::cos(.023f * n + 2.85f * v); };
-            path.AddLine(20.f + j, at(j), 22.f + j, at(j + 2));
+    box(g, left, tabsTop, right - left, tabsHeight, 11, 0x26272e, 0x26272e);
+    for (int i = 0; i < 2; i++) {
+        bool selected = p.mouseTab == (i == 1);
+        int x = left + tabWidth * i;
+        if (selected)
+            box(g, x + 3, tabsTop + 3, tabWidth - 6, tabsHeight - 6, 8, t.accent, t.accent);
+        text(g, i ? L"마우스" : L"키보드", x, tabsTop, tabWidth, tabsHeight, 14,
+             selected ? 0x15161b : gray, true, StringAlignmentCenter);
+    }
+    if (p.mouseTab) {
+        drawPointer(g, p);
+    } else {
+        box(g, left, heroTop, right - left, heroBottom - heroTop, 17, 0x252932, 0x13151b, 0x343942);
+        for (int i = 0; i < 24; i++) {
+            float v = i / 23.f;
+            Pen wave(rgb(t.accent, static_cast<BYTE>(25 + 47 * v)), .9f);
+            GraphicsPath path;
+            for (int j = 0; j < 344; j += 2) {
+                auto at = [v](int n) {
+                    return 144 + v * 45 + 23 * std::cos(.023f * n + 2.85f * v);
+                };
+                path.AddLine(20.f + j, at(j), 22.f + j, at(j + 2));
+            }
+            g.DrawPath(&wave, &path);
         }
-        g.DrawPath(&wave, &path);
-    }
-    cap(g, p.bank, 192, 126, 100, false, p.pressed);
-    text(g, t.name.c_str(), 34, 181, 220, 38, 24, white, true);
-    std::wstring detail = t.kind + L"  ·  " + t.character + L"  ·  " + t.source;
-    text(g, detail.c_str(), 35, 216, 261, 24, 12, gray);
-    g.FillEllipse(&tint, 305, 191, 42, 42);
-    Point triangle[] = {{321, 203}, {321, 221}, {336, 212}};
-    if (p.demo)
-        g.FillRectangle(&dark, 319, 205, 14, 14);
-    else
-        g.FillPolygon(&dark, triangle, 3);
-    for (unsigned tile = 0; tile < PADO_BANK_COUNT; tile++) {
-        int i = pado_display_order(tile);
-        int x = left + (tile % columns) * tileStepX, y = gridTop + (tile / columns) * tileStepY;
-        bool selected = i == p.bank;
-        DWORD bg = selected ? 0x2c3138 : 0x202129;
-        box(g, x, y, tileWidth, tileHeight, 12, bg, bg, selected ? t.accent : 0x2b2d34);
-        cap(g, i, x + 40, y + 18, 25, true);
-        text(g, theme(i).name.c_str(), x, y + 32, tileWidth, 19, 12, white, true,
-             StringAlignmentCenter);
-        text(g, theme(i).character.c_str(), x, y + 50, tileWidth, 17, 11,
-             selected ? t.accent : gray, false, StringAlignmentCenter);
-    }
-    const wchar_t *labels[] = {L"음량", L"음높이", L"키 뗄 때", L"좌우 폭"};
-    for (int i = 0; i < sliders; i++) {
-        int y = firstRow + i * rowHeight;
-        text(g, labels[i], 20, y - 15, 94, 30, 13, white, true);
-        double position = i == 0 ? pado_volume_position(p.levels[i] * .01) : p.levels[i] * .01;
-        int pos = trackLeft + int(std::round((trackRight - trackLeft) * position));
-        int anchor = i == 1 ? (trackLeft + trackRight) / 2 : trackLeft;
-        SolidBrush dim(rgb(0x40424d));
-        g.FillRectangle(&dim, trackLeft, y - 2, trackRight - trackLeft, 4);
-        g.FillRectangle(&tint, std::min(pos, anchor), y - 2, std::abs(pos - anchor), 4);
-        if (i == 0) g.FillRectangle(&whiteBrush, (trackLeft + trackRight) / 2 - 1, y - 6, 2, 12);
-        g.FillEllipse(&whiteBrush, pos - 7, y - 7, 14, 14);
-        wchar_t value[24];
-        if (i == 1)
-            swprintf(value, 24, L"%+.1f", toLevels(p.levels).pitch);
+        cap(g, p.bank, 192, 153, 75, false, p.pressed);
+        text(g, L"타건음", 261, heroTop + 8, 52, 30, 12, white, true, StringAlignmentCenter);
+        toggleSwitch(g, 314, heroTop + 13, p.inputs.keyboard, t.accent);
+        text(g, t.name.c_str(), 34, 181, 220, 38, 24, white, true);
+        std::wstring detail = t.kind + L"  ·  " + t.character + L"  ·  " + t.source;
+        text(g, detail.c_str(), 35, 216, 261, 24, 12, gray);
+        g.FillEllipse(&tint, 305, 191, 42, 42);
+        Point triangle[] = {{321, 203}, {321, 221}, {336, 212}};
+        if (p.demo)
+            g.FillRectangle(&dark, 319, 205, 14, 14);
         else
-            swprintf(value, 24, L"%d%%", p.levels[i]);
-        text(g, value, 313, y - 15, 53, 30, 13, gray, false, StringAlignmentFar);
+            g.FillPolygon(&dark, triangle, 3);
+        for (unsigned tile = 0; tile < PADO_BANK_COUNT; tile++) {
+            int i = pado_display_order(tile);
+            int x = left + (tile % columns) * tileStepX, y = gridTop + (tile / columns) * tileStepY;
+            bool selected = i == p.bank;
+            DWORD bg = selected ? 0x2c3138 : 0x202129;
+            box(g, x, y, tileWidth, tileHeight, 12, bg, bg, selected ? t.accent : 0x2b2d34);
+            cap(g, i, x + 40, y + 18, 25, true);
+            text(g, theme(i).name.c_str(), x, y + 32, tileWidth, 19, 12, white, true,
+                 StringAlignmentCenter);
+            text(g, theme(i).character.c_str(), x, y + 50, tileWidth, 17, 11,
+                 selected ? t.accent : gray, false, StringAlignmentCenter);
+        }
+        const wchar_t *labels[] = {L"음량", L"음높이", L"키 뗄 때", L"좌우 폭"};
+        for (int i = 0; i < sliders; i++) {
+            int y = firstRow + i * rowHeight;
+            text(g, labels[i], 20, y - 15, 94, 30, 13, white, true);
+            double position = i == 0 ? pado_volume_position(p.levels[i] * .01) : p.levels[i] * .01;
+            int pos = trackLeft + int(std::round((trackRight - trackLeft) * position));
+            int anchor = i == 1 ? (trackLeft + trackRight) / 2 : trackLeft;
+            SolidBrush dim(rgb(0x40424d));
+            g.FillRectangle(&dim, trackLeft, y - 2, trackRight - trackLeft, 4);
+            g.FillRectangle(&tint, std::min(pos, anchor), y - 2, std::abs(pos - anchor), 4);
+            if (i == 0)
+                g.FillRectangle(&whiteBrush, (trackLeft + trackRight) / 2 - 1, y - 6, 2, 12);
+            g.FillEllipse(&whiteBrush, pos - 7, y - 7, 14, 14);
+            wchar_t value[24];
+            if (i == 1)
+                swprintf(value, 24, L"%+.1f", toLevels(p.levels).pitch);
+            else
+                swprintf(value, 24, L"%d%%", p.levels[i]);
+            text(g, value, 313, y - 15, 53, 30, 13, gray, false, StringAlignmentFar);
+        }
     }
     Pen rule(rgb(0x333541), 1);
     g.DrawLine(&rule, left, footerRule, right, footerRule);
@@ -197,7 +272,9 @@ inline void draw(Graphics &g, const Panel &p) {
     text(g, L"종료", quitX, 612, 60, 34, 13, gray, false, StringAlignmentCenter);
     if (p.focus >= 0) {
         Pen ring(rgb(t.accent), 1.5f);
-        if (p.focus < sliders)
+        if (p.mouseTab)
+            g.DrawRectangle(&ring, 28, pointerRow(p.focus) - 16, 328, 32);
+        else if (p.focus < sliders)
             g.DrawRectangle(&ring, 17, firstRow + rowHeight * p.focus - 16, 350, 32);
         else
             g.DrawRectangle(&ring, 300, 186, 52, 52);

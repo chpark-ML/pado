@@ -40,6 +40,13 @@ enum {
     PADO_DEMO_STEPS = 10,
 };
 
+typedef struct {
+    const char *name;
+    const char *character;
+    uint32_t accent;
+} PadoPointerPreset;
+const PadoPointerPreset *pado_pointer_preset(unsigned tone, bool scroll);
+
 // NULL when index >= PADO_BANK_COUNT.
 const PadoPreset *pado_preset(unsigned index);
 // The preset shown in grid slot `slot` (0...PADO_BANK_COUNT-1), in UI order.

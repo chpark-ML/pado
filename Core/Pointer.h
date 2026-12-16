@@ -4,7 +4,7 @@
 
 // Internal 48 kHz mono clips, prepared once before the audio thread starts.
 // Leave one extra zero after each clip for linear interpolation.
-enum { MouseDown, MouseUp, PadDown, PadUp, Wheel, PointerCount, PointerFrames = 2880 };
+enum { MouseDown, MouseUp, PadDown, PadUp, Wheel, Pop, PointerCount, PointerFrames = 2880 };
 void pado_synthesize(float pcm[PointerCount][PointerFrames + 1]);
 
 // Audio-thread state for one uninterrupted surface sound, independent of
@@ -14,4 +14,5 @@ typedef struct {
     unsigned hold;
     float target, gain, fast, smooth, low;
 } PadoGlide;
-bool pado_glide_render(PadoGlide *g, float target, float *left, float *right, unsigned frames);
+bool pado_glide_render(PadoGlide *g, float target, float rate, float *left, float *right,
+                       unsigned frames);

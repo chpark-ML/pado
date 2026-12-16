@@ -30,32 +30,38 @@ static void keyPositions() {
     puts("All 100 positions, E0, repeat and reset passed");
 }
 
-// The click regions exactly as Main.cpp hard-coded them before Layout.h existed. This
-// pins the move to Layout.h; when the layout changes on purpose, delete this comparison.
-static layout::Hit hardCodedBeforeLayout(int x, int y) {
-    using layout::Target;
-    if (y < 54) {
-        if (x >= 327) return {Target::Hide};
-        if (x >= 265) return {Target::Switch};
-        if (x >= 204) return {Target::Settings};
-        return {Target::Drag};
-    }
-    if (y >= 57 && y <= 253 && x >= 18 && x <= 366) return {Target::Demo};
-    if (y >= 267 && y <= 423 && x >= 18 && x <= 366)
-        return {Target::Preset, 4 * ((y - 267) / 82) + (x - 18) / 89};
-    if (y >= 454 - 16 && y <= 454 + 37 * 3 + 16 && x >= 125 - 10 && x <= 305 + 10)
-        return {Target::Slider, (y - 454 + 37 / 2) / 37};
-    if (y >= 602) return {x >= 300 ? Target::Quit : Target::Status};
-    return {Target::None};
-}
-
 static void clickRegions() {
-    for (int y = 0; y < layout::height; y++)
-        for (int x = 0; x < layout::width; x++) {
-            layout::Hit now = layout::hitTest(x, y), before = hardCodedBeforeLayout(x, y);
-            assert(now.target == before.target && now.index == before.index);
+    using namespace layout;
+    for (bool mouse : {false, true}) {
+        assert(hitTest(90, 75, mouse).target == Target::Tab && hitTest(90, 75, mouse).index == 0);
+        assert(hitTest(275, 75, mouse).target == Target::Tab && hitTest(275, 75, mouse).index == 1);
+        assert(hitTest(165, 29, mouse).target == Target::Settings);
+        assert(hitTest(285, 29, mouse).target == Target::Switch);
+        assert(hitTest(342, 29, mouse).target == Target::Hide);
+        assert(hitTest(323, 630, mouse).target == Target::Quit);
+        for (int i = 0; i < 4; i++) {
+            int y = mouse ? pointerRow(i) : firstRow + i * rowHeight;
+            for (int x : {trackLeft, trackRight}) {
+                auto hit = hitTest(x, y, mouse);
+                assert(hit.target == Target::Slider && hit.index == i);
+            }
         }
-    puts("Every panel pixel hits the same control as before");
+    }
+    assert(hitTest(330, 125, false).target == Target::Keyboard);
+    assert(hitTest(327, 210, false).target == Target::Demo);
+    for (int i = 0; i < 2; i++) {
+        int top = pointerTop + cardStep * i;
+        assert(hitTest(100, top + 16, true).target == Target::PointerDemo);
+        assert(hitTest(345, top + 16, true).target == Target::PointerSwitch);
+        for (int j = 0; j < 4; j++) {
+            int x = left + j * tileStepX + tileWidth / 2;
+            auto tone = hitTest(x, top + tonesTop + tileHeight / 2, true);
+            assert(tone.target == Target::Tone && tone.index == i * 4 + j);
+            auto key = hitTest(x, gridTop + i * tileStepY + tileHeight / 2, false);
+            assert(key.target == Target::Preset && key.index == i * 4 + j);
+        }
+    }
+    puts("Both tabs, controls and tone cards passed");
 }
 
 int main() {

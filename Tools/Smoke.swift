@@ -15,8 +15,8 @@ func runSmokeTest() throws {
     precondition(keys["modifiers"] == nil && keys["builtIn"] == nil && keys["mutedApps"] == nil)
     precondition(saved.bluetoothOnly == nil)
     precondition(
-        saved.inputs == InputSounds() && saved.inputs.keyboard && !saved.inputs.mouse.clicks
-            && !saved.inputs.mouse.scroll && !saved.inputs.trackpad.clicks && !saved.inputs.trackpad.scroll)
+        saved.inputs == InputSounds() && saved.inputs.keyboard && !saved.inputs.click.enabled
+            && !saved.inputs.scroll.enabled)
     try verifyPointerInput()
     print("Hush default and legacy settings passed")
     try verifyBluetoothOutput()

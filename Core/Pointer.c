@@ -30,11 +30,13 @@ void pado_synthesize(float pcm[PointerCount][PointerFrames + 1]) {
         // train of identical clicks when the wheel is moving quickly.
         float envelope = (1 - expf(-1200 * t)) * expf(-195 * t) * tail;
         float body = sinf(6.2831853f * (510 - 3800 * t) * t);
+        pcm[Pop][i] = .26f * envelope * sinf(6.2831853f * (1270 - 21700 * t) * t);
         pcm[Wheel][i] = envelope * (.068f * body + .16f * high);
     }
 }
 
-bool pado_glide_render(PadoGlide *g, float target, float *left, float *right, unsigned frames) {
+bool pado_glide_render(PadoGlide *g, float target, float rate, float *left, float *right,
+                       unsigned frames) {
     if (target > 0) {
         g->target = target;
         g->hold = 48 * 35; // bridge gaps between events, including slower touchpads
@@ -54,8 +56,8 @@ bool pado_glide_render(PadoGlide *g, float target, float *left, float *right, un
         // Continuous, gently band-limited noise instead of looped samples.
         g->seed = g->seed * 1664525u + 1013904223u;
         float noise = (g->seed >> 8) / 8388608.f - 1;
-        g->fast += .24f * (noise - g->fast);
-        g->smooth += .19f * (g->fast - g->smooth);
+        g->fast += .24f * rate * (noise - g->fast);
+        g->smooth += .19f * rate * (g->fast - g->smooth);
         g->low += .036f * (g->smooth - g->low);
         float x = .15f * g->gain * (g->smooth - g->low);
         left[i] += x;

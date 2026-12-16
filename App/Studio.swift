@@ -23,9 +23,13 @@ final class Studio: ObservableObject {
     @Published var playing = false
     @Published var pulse = false
     @Published var problem: String?
-    enum Page { case instrument, settings, sounds, input }
+    enum Tab { case keyboard, mouse }
+    @Published var tab = Tab.keyboard {
+        didSet { if oldValue != tab { stopPreview() } }
+    }
+    enum Page { case instrument, settings, input }
     @Published var page = Page.instrument {
-        didSet { if page != .sounds { pointerPreview?.cancel() } }
+        didSet { if page != .instrument { stopPreview() } }
     }
     @Published private(set) var hasInputAccess = false
     @Published private(set) var resettingAccess = false
@@ -86,7 +90,7 @@ final class Studio: ObservableObject {
             guard let self, self.pointerGlobal || self.visible, self.prefs.enabled,
                 !self.waitingForBluetooth, let route = self.prefs.inputs.route(event)
             else { return }
-            self.audio?.pointer(event, trackpad: route.trackpad, volume: route.volume)
+            self.audio?.pointer(event, levels: route)
         }
         input.listenLocally()
     }
@@ -98,7 +102,7 @@ final class Studio: ObservableObject {
     func show(_ value: Bool) {
         visible = value
         if !visible {
-            if page == .settings || page == .sounds { page = .instrument }
+            if page == .settings { page = .instrument }
             stopPreview()
         }
         update()
@@ -228,21 +232,22 @@ final class Studio: ObservableObject {
         }
     }
 
-    func previewPointer(trackpad: Bool, scroll: Bool) {
+    func previewPointer(scroll: Bool) {
         guard prefs.enabled, !waitingForBluetooth else { return }
         pointerPreview?.cancel()
+        let levels = scroll ? prefs.inputs.scroll : prefs.inputs.click
+        let glide = levels.tone == PADO_POP_GLIDE
         pointerPreview = Task { @MainActor [weak self] in
-            let steps = scroll ? (trackpad ? 12 : 4) : 2
-            let interval = scroll && trackpad ? 32 : 90
+            let steps = scroll ? (glide ? 12 : 4) : 2
+            let interval = scroll && glide ? 32 : 90
             for step in 0..<steps {
                 guard let self, !Task.isCancelled, self.prefs.enabled, !self.waitingForBluetooth else {
                     return
                 }
-                let levels = trackpad ? self.prefs.inputs.trackpad : self.prefs.inputs.mouse
                 let action = scroll ? PadoScroll : (step == 0 ? PadoPress : PadoRelease)
                 let distance = 5 + 22 * sin(Float.pi * Float(step) / Float(steps))
-                let event = PointerEvent(action: action, touch: trackpad, distance: distance)
-                self.audio?.pointer(event, trackpad: trackpad, volume: levels.volume)
+                let event = PointerEvent(action: action, distance: distance)
+                self.audio?.pointer(event, levels: levels)
                 try? await Task.sleep(for: .milliseconds(interval))
             }
         }

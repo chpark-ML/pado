@@ -107,10 +107,10 @@ final class Audio {
                 }
                 precondition(energy[0] > energy[1] && energy[1] > 0.01)
             }
-            for pad in [true, false] {
+            for tone in 0..<Int(PADO_TONE_COUNT) {
                 for action in [PadoPress, PadoRelease, PadoScroll] {
-                    pointer(
-                        PointerEvent(action: action, touch: pad, distance: 24), trackpad: pad, volume: 0.4)
+                    pado_reset(bank.pointer)
+                    pointer(PointerEvent(action: action, distance: 24), levels: PointerLevels(tone: tone))
                     var energy = 0.0
                     for _ in 0..<5 {
                         let status = try engine.renderOffline(1024, to: buffer)
@@ -134,11 +134,11 @@ final class Audio {
         running && (pinnedDevice == nil || pinnedDevice == engine.outputNode.auAudioUnit.deviceID)
     }
 
-    func pointer(_ event: PointerEvent, trackpad: Bool, volume: Double) {
+    func pointer(_ event: PointerEvent, levels: PointerLevels) {
         guard canPlay else { return }
         pado_pointer(
-            bank.pointer, trackpad, event.action, event.right, Float(volume),
-            event.distance, DispatchTime.now().uptimeNanoseconds / 1_000_000)
+            bank.pointer, UInt32(levels.tone), event.action, event.right, Float(levels.volume),
+            event.distance, DispatchTime.now().uptimeNanoseconds / 1_000_000, Float(levels.pitch))
     }
 
     func play(_ preset: Preset, key: UInt32, up: Bool, levels: PadoLevels) {

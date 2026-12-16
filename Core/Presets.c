@@ -1,6 +1,18 @@
 #include "Presets.h"
 #include <math.h>
 
+const PadoPointerPreset *pado_pointer_preset(unsigned tone, bool scroll) {
+    static const PadoPointerPreset tones[PADO_TONE_COUNT] = {
+        [PADO_CLICK] = {"Click", "선명한", 0xafbcff},
+        [PADO_SOFT] = {"Soft", "부드러운", 0xffacbf},
+        [PADO_WHEEL] = {"Wheel", "가벼운", 0x8fe4d1},
+        [PADO_POP_GLIDE] = {"Pop", "통통 튀는", 0xffb77e},
+    };
+    static const PadoPointerPreset glide = {"Glide", "스치는", 0xb9df79};
+    if (tone >= PADO_TONE_COUNT) return NULL;
+    return scroll && tone == PADO_POP_GLIDE ? &glide : &tones[tone];
+}
+
 static const PadoPreset presets[PADO_BANK_COUNT] = {
     {"Pebble", "무접점", "Thocky", "Topre Hybrid", .96f, 0x8fe4d1, 0x21695f, 0xd0fff0},
     {"Walnut", "리니어", "Thocky", "MX Black PBT", .89f, 0xffb77e, 0x954425, 0xffe3bd},

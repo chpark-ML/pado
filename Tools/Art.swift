@@ -24,9 +24,9 @@ import SwiftUI
     let rect = NSRect(x: 0, y: 0, width: 368, height: 628)
     let window = NSWindow(contentRect: rect, styleMask: .borderless, backing: .buffered, defer: false)
     window.contentView = view
-    for mode in ["Preview", "Settings", "Sounds", "InputSetup", "Recovery"] {
+    for mode in ["Preview", "Sounds", "Settings", "InputSetup", "Recovery"] {
         if mode == "Settings" { model.page = .settings }
-        if mode == "Sounds" { model.page = .sounds }
+        if mode == "Sounds" { model.tab = .mouse }
         if mode == "InputSetup" {
             model.keyboardGlobal = false
             model.showInputSetup()

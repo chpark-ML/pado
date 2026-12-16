@@ -189,48 +189,63 @@ static void demo(PadoMixer *m) {
 
 static void pointerTests(PadoMixer *m) {
     pado_reset(m);
-    assert(!pado_pointer(m, false, PadoPress, false, 0, 0, 0));
-    assert(!pado_pointer(m, true, PadoPress, false, NAN, 0, 0));
-    assert(!pado_pointer(m, false, PadoScroll, false, .5f, 0, 0));
-    assert(!pado_pointer(m, true, PadoScroll, false, .5f, INFINITY, 0));
-    assert(!pado_pointer(m, false, (PadoAction)99, false, .5f, 1, 0));
-    for (int touch = 0; touch < 2; touch++) {
+    assert(!pado_pointer(m, PADO_CLICK, PadoPress, false, 0, 0, 0, 0));
+    assert(!pado_pointer(m, PADO_SOFT, PadoPress, false, NAN, 0, 0, 0));
+    assert(!pado_pointer(m, PADO_WHEEL, PadoScroll, false, .5f, 0, 0, 0));
+    assert(!pado_pointer(m, PADO_POP_GLIDE, PadoScroll, false, .5f, INFINITY, 0, 0));
+    assert(!pado_pointer(m, PADO_CLICK, (PadoAction)99, false, .5f, 1, 0, 0));
+    assert(!pado_pointer_preset(PADO_TONE_COUNT, false));
+    assert(!pado_pointer(m, PADO_TONE_COUNT, PadoPress, false, 1, 0, 0, 0));
+    assert(!pado_pointer(m, PADO_CLICK, PadoPress, false, 1, 0, 0, NAN));
+    assert(!pado_pointer(m, PADO_CLICK, PadoPress, false, 1, 0, 0, 5));
+    for (int tone = 0; tone < PADO_TONE_COUNT; tone++) {
+        pado_reset(m);
+        assert(pado_pointer_preset(tone, false) && pado_pointer_preset(tone, true));
         for (int right = 0; right < 2; right++) {
             float down = 0;
             for (int up = 0; up < 2; up++) {
                 PadoAction a = up ? PadoRelease : PadoPress;
-                assert(pado_pointer(m, touch, a, right, .5f, 0, 1));
+                assert(pado_pointer(m, tone, a, right, .5f, 0, 1, 0));
                 pado_render(m, l, r, 16384);
                 float half = energy(l, 16384);
-                assert(half > .01f && (half < energy(r, 16384)) == right);
+                assert(half > .001f && (half < energy(r, 16384)) == right);
                 if (up)
                     assert(half < down);
                 else
                     down = half;
-                assert(pado_pointer(m, touch, a, right, 1, 0, 1));
+                assert(pado_pointer(m, tone, a, right, 1, 0, 1, 0));
                 pado_render(m, l, r, 16384);
                 assert(fabsf(energy(l, 16384) - 4 * half) < .001f);
             }
         }
-        assert(pado_pointer(m, touch, PadoScroll, false, 1, 2, 10));
-        if (!touch) assert(!pado_pointer(m, false, PadoScroll, false, 1, 2, 12));
+        assert(pado_pointer(m, tone, PadoScroll, false, 1, 2, 10, 0));
+        if (tone != PADO_POP_GLIDE)
+            assert(!pado_pointer(m, PADO_WHEEL, PadoScroll, false, 1, 2, 12, 0));
         pado_render(m, l, r, 16384);
         float slow = energy(l, 16384);
         assert(slow > .01f && !memcmp(l, r, sizeof(l)));
-        assert(pado_pointer(m, touch, PadoScroll, false, 1, 40, 50));
+        assert(pado_pointer(m, tone, PadoScroll, false, 1, 40, 50, 0));
         pado_render(m, l, r, 16384);
-        if (touch)
+        if (tone == PADO_POP_GLIDE)
             assert(energy(l, 16384) > 3 * slow);
         else
             assert(energy(l, 16384) < .6f * slow);
         assert(energy(l + 8192, 8192) == 0);
+    }
+    for (int tone = 0; tone < PADO_TONE_COUNT; tone++) {
+        for (int pitch = -4; pitch <= 4; pitch += 8) {
+            pado_reset(m);
+            assert(pado_pointer(m, tone, PadoScroll, false, .5f, 1, 100, pitch));
+            pado_render(m, l, r, 8192);
+            assert(energy(l, 8192) > .001f);
+        }
     }
     // Dense events refresh a single texture. It should not pulse or grow louder
     // as the queue fills, and a pause should fade to silence without another event.
     pado_reset(m);
     float total = 0, peak = 0, trough = 1;
     for (int i = 0; i < 100; i++) {
-        assert(pado_pointer(m, true, PadoScroll, false, 1, 12, 10 * i));
+        assert(pado_pointer(m, PADO_POP_GLIDE, PadoScroll, false, 1, 12, 10 * i, 0));
         pado_render(m, l, r, 480);
         float level = energy(l, 480);
         if (i > 10) {
@@ -244,8 +259,8 @@ static void pointerTests(PadoMixer *m) {
     assert(energy(l, 480) > 5 * energy(l + 2400, 480));
     assert(energy(l + 7680, 512) == 0);
     pado_reset(m);
-    assert(pado_pointer(m, true, PadoScroll, false, 1, 40, 0));
-    assert(pado_pointer(m, false, PadoScroll, false, 1, 1, 0));
+    assert(pado_pointer(m, PADO_POP_GLIDE, PadoScroll, false, 1, 40, 0, 0));
+    assert(pado_pointer(m, PADO_WHEEL, PadoScroll, false, 1, 1, 0, 0));
     assert(pado_note(m, 0, 0, false, 1, .5f, 0));
     pado_reset(m);
     pado_render(m, l, r, 1024);
@@ -253,24 +268,26 @@ static void pointerTests(PadoMixer *m) {
     puts("Pointer clicks, release gain, stereo, scroll speed, throttling and reset passed");
 }
 
-// Four one-second examples: pad clicks, glide, mouse clicks, wheel.
+// One second per tone, in the same order as the two rows on the mouse tab.
 static void pointerDemo(PadoMixer *m) {
     FILE *out = fopen(".build/Pointer-demo.wav", "wb");
     assert(out);
-    wav_header(out, 4000 * 48 * 4);
-    for (int ms = 0; ms < 4000; ms += 10) {
+    wav_header(out, 8000 * 48 * 4);
+    for (int ms = 0; ms < 8000; ms += 10) {
         int t = ms % 1000;
-        if (ms < 1000 || (ms >= 2000 && ms < 3000)) {
+        unsigned tone = (ms / 1000) % PADO_TONE_COUNT;
+        if (ms < 4000) {
             if (t == 100 || t == 520 || t == 200 || t == 650) {
                 PadoAction a = (t == 100 || t == 520) ? PadoPress : PadoRelease;
-                assert(pado_pointer(m, ms < 1000, a, t > 500, .8f, 0, ms));
+                assert(pado_pointer(m, tone, a, t > 500, .8f, 0, ms, 0));
             }
-        } else if (ms < 2000 && t >= 90 && t < 870) {
+        } else if (tone == PADO_POP_GLIDE && t >= 90 && t < 870) {
             float speed = 1 + 16 * sinf((t - 90) / 780.f * 3.14159265f);
-            assert(pado_pointer(m, true, PadoScroll, false, .8f, speed, ms));
-        } else if (ms >= 3000 && (t == 80 || t == 280 || t == 420 || t == 520 || t == 600 ||
-                                  t == 660 || t == 710 || t == 760 || t == 820)) {
-            assert(pado_pointer(m, false, PadoScroll, false, .8f, 1, ms));
+            assert(pado_pointer(m, tone, PadoScroll, false, .8f, speed, ms, 0));
+        } else if (tone != PADO_POP_GLIDE &&
+                   (t == 80 || t == 280 || t == 420 || t == 520 || t == 600 || t == 660 ||
+                    t == 710 || t == 760 || t == 820)) {
+            assert(pado_pointer(m, tone, PadoScroll, false, .8f, 1, ms, 0));
         }
         pado_render(m, l, r, 480);
         for (int i = 0; i < 480; i++) {
