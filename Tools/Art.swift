@@ -3,26 +3,29 @@ import CoreAudio
 import SwiftUI
 
 @MainActor func exportArt() throws {
-    let output = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent(".build")
-    let renderer = ImageRenderer(content:IconArt())
-    let icon = NSBitmapImageRep(cgImage:renderer.cgImage!)
-    try icon.representation(using:.png,properties:[:])!.write(to:output.appendingPathComponent("Icon.png"))
+    let output = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent(
+        ".build")
+    let renderer = ImageRenderer(content: IconArt())
+    let icon = NSBitmapImageRep(cgImage: renderer.cgImage!)
+    try icon.representation(using: .png, properties: [:])!.write(
+        to: output.appendingPathComponent("Icon.png"))
     // Use a sample route so exported screenshots never include a personal device name.
     let model = Studio(currentOutput: {
         OutputDevice(id: 0, transport: kAudioDeviceTransportTypeBluetooth, name: "AirPods Pro")
     })
     model.global = true
-    let view = NSHostingView(rootView:Panel(model:model))
-    view.appearance = NSAppearance(named:.darkAqua)
-    let rect = NSRect(x:0,y:0,width:368,height:628)
-    let window = NSWindow(contentRect:rect, styleMask:.borderless, backing:.buffered, defer:false)
+    let view = NSHostingView(rootView: Panel(model: model))
+    view.appearance = NSAppearance(named: .darkAqua)
+    let rect = NSRect(x: 0, y: 0, width: 368, height: 628)
+    let window = NSWindow(contentRect: rect, styleMask: .borderless, backing: .buffered, defer: false)
     window.contentView = view
-    for mode in ["Preview","Settings"] {
+    for mode in ["Preview", "Settings"] {
         model.settings = mode == "Settings"
-        RunLoop.current.run(until:Date().addingTimeInterval(0.15))
+        RunLoop.current.run(until: Date().addingTimeInterval(0.15))
         view.layoutSubtreeIfNeeded()
-        let image = view.bitmapImageRepForCachingDisplay(in:rect)!
-        view.cacheDisplay(in:rect,to:image)
-        try image.representation(using:.png,properties:[:])!.write(to:output.appendingPathComponent(mode + ".png"))
+        let image = view.bitmapImageRepForCachingDisplay(in: rect)!
+        view.cacheDisplay(in: rect, to: image)
+        try image.representation(using: .png, properties: [:])!.write(
+            to: output.appendingPathComponent(mode + ".png"))
     }
 }

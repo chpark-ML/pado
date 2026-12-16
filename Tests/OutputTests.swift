@@ -18,7 +18,8 @@ func verifyBluetoothOutput() throws {
     precondition(studio.waitingForBluetooth && !studio.audioRunning)
     studio.demo()
     precondition(!studio.playing)
-    let saved = try JSONDecoder().decode(Controls.self, from: defaults.data(forKey: "controls.v1")!)
+    let saved = try JSONDecoder().decode(
+        Preferences.self, from: defaults.data(forKey: DefaultsKey.preferences)!)
     precondition(saved.bluetoothOnly == true && !saved.everywhere)
 
     route = OutputDevice(id: device.id, transport: kAudioDeviceTransportTypeBluetooth, name: "Headphones")

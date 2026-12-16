@@ -2,26 +2,13 @@ import AppKit
 import Combine
 import ServiceManagement
 
-struct Controls: Codable {
-    var selection = Switch.hush.rawValue
-    var volume = 0.40
-    var pitch = 0.0
-    var width = 0.46
-    var release = 0.48
-    var enabled = true
-    var everywhere = true
-    var bluetoothOnly: Bool?
-    var sound: Switch { Switch(rawValue: selection) ?? .hush }
-}
-
 final class Studio: ObservableObject {
-    @Published var prefs: Controls {
+    @Published var prefs: Preferences {
         didSet {
-            if let data = try? JSONEncoder().encode(prefs) {
-                defaults.set(data, forKey: "controls.v1")
-            }
-            if prefs.enabled != oldValue.enabled || prefs.everywhere != oldValue.everywhere ||
-                prefs.bluetoothOnly != oldValue.bluetoothOnly {
+            prefs.save(to: defaults)
+            if prefs.enabled != oldValue.enabled || prefs.everywhere != oldValue.everywhere
+                || prefs.bluetoothOnly != oldValue.bluetoothOnly
+            {
                 update()
             }
         }
@@ -45,23 +32,23 @@ final class Studio: ObservableObject {
     private var tapReturn: DispatchWorkItem?
     private var bounce: DispatchWorkItem?
     var onStatus: (() -> Void)?
-    var sound: Switch { prefs.sound }
+    var sound: Preset { prefs.sound }
     var waitingForInput: Bool {
         prefs.enabled && prefs.everywhere && !global && !waitingForBluetooth
     }
 
     #if DEVELOPMENT
-    var audioRunning: Bool { audio?.running == true }
+        var audioRunning: Bool { audio?.running == true }
     #endif
 
-    init(defaults: UserDefaults = .standard, currentOutput: @escaping () -> OutputDevice? = OutputDevice.current) {
+    init(
+        defaults: UserDefaults = .standard,
+        currentOutput: @escaping () -> OutputDevice? = OutputDevice.current
+    ) {
         self.defaults = defaults
         self.currentOutput = currentOutput
         output = currentOutput()
-        if let data = defaults.data(forKey: "controls.v1"),
-           let saved = try? JSONDecoder().decode(Controls.self, from: data) {
-            prefs = saved
-        } else { prefs = Controls() }
+        prefs = Preferences.load(from: defaults)
         do {
             audio = try Audio(at: Bundle.main.resourceURL!)
             audio?.onChange = { [weak self] in self?.update() }
@@ -76,6 +63,8 @@ final class Studio: ObservableObject {
     }
 
     deinit { retry?.invalidate() }
+
+    // MARK: Audio and input
 
     func show(_ value: Bool) {
         visible = value
@@ -115,9 +104,9 @@ final class Studio: ObservableObject {
         global = input.global
         // macOS can grant permission while the popover is closed. Retry until
         // the event tap and audio route are both ready, without prompting again.
-        let retryOutput = (observeOutput && (output == nil || outputMonitor?.registered != true)) ||
-            (visible && output?.name == nil) ||
-            (restricted && shouldRun && audio?.running == false)
+        let retryOutput =
+            (observeOutput && (output == nil || outputMonitor?.registered != true))
+            || (visible && output?.name == nil) || (restricted && shouldRun && audio?.running == false)
         if retryOutput || waitingForInput {
             if retry == nil {
                 retry = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in
@@ -132,6 +121,8 @@ final class Studio: ObservableObject {
         onStatus?()
     }
 
+    // MARK: Settings
+
     func connect() {
         prefs.enabled = true
         prefs.everywhere = true
@@ -139,15 +130,17 @@ final class Studio: ObservableObject {
             CGRequestListenEventAccess()
         }
         update()
-        if waitingForInput, let url = URL(string:"x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent") {
+        if waitingForInput,
+            let url = URL(
+                string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent")
+        {
             NSWorkspace.shared.open(url)
         }
     }
 
     func setLogin(_ enabled: Bool) {
         do {
-            if enabled { try SMAppService.mainApp.register() }
-            else { try SMAppService.mainApp.unregister() }
+            if enabled { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
             login = SMAppService.mainApp.status == .enabled
             if SMAppService.mainApp.status == .requiresApproval {
                 SMAppService.openSystemSettingsLoginItems()
@@ -155,31 +148,34 @@ final class Studio: ObservableObject {
         } catch { problem = "로그인 항목을 변경할 수 없습니다." }
     }
 
+    // MARK: Playback and previews
+
     private func hit(_ key: UInt32, _ up: Bool) {
         guard prefs.enabled, !waitingForBluetooth else { return }
-        let gain = prefs.volume * (up ? prefs.release : 1)
-        audio?.play(sound, key: key, up: up, gain: gain, pitch: prefs.pitch, width: prefs.width)
+        audio?.play(sound, key: key, up: up, levels: prefs.levels)
         if visible && !up {
             bounce?.cancel()
             pulse = true
             let reset = DispatchWorkItem { [weak self] in self?.pulse = false }
             bounce = reset
-            DispatchQueue.main.asyncAfter(deadline: .now()+0.068, execute: reset)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.068, execute: reset)
         }
     }
 
     func tap() {
         guard prefs.enabled, !waitingForBluetooth else { return }
-        hit(38,false)
+        let key = UInt32(PADO_PREVIEW_KEY)
+        hit(key, false)
         tapReturn?.cancel()
-        let release = DispatchWorkItem { [weak self] in self?.hit(38,true) }
+        let release = DispatchWorkItem { [weak self] in self?.hit(key, true) }
         tapReturn = release
-        DispatchQueue.main.asyncAfter(deadline: .now()+0.065, execute: release)
+        DispatchQueue.main.asyncAfter(
+            deadline: .now() + .milliseconds(Int(PADO_KEY_HOLD_MS)), execute: release)
     }
 
-    func select(_ sound: Switch) {
+    func select(_ sound: Preset) {
         stopPreview()
-        prefs.selection = sound.rawValue
+        prefs.selection = sound.id
         tap()
     }
 
@@ -191,19 +187,22 @@ final class Studio: ObservableObject {
     }
 
     func demo() {
-        if playing { stopPreview(); return }
+        if playing {
+            stopPreview()
+            return
+        }
         prefs.enabled = true
         guard !waitingForBluetooth else { return }
         playing = true
         preview = Task { @MainActor [weak self] in
-            // A short, repeatable pattern makes side-by-side comparisons easy.
-            for (key,gap) in [(0,58),(3,39),(8,74),(40,44),(49,140),(34,36),(38,55),(37,60),(12,38),(36,200)] {
+            for index in 0..<UInt32(PADO_DEMO_STEPS) {
+                let step = pado_demo_step(index)!.pointee
                 guard !Task.isCancelled else { return }
-                self?.hit(UInt32(key),false)
-                try? await Task.sleep(nanoseconds: 66_000_000)
+                self?.hit(UInt32(step.key), false)
+                try? await Task.sleep(for: .milliseconds(Int(PADO_KEY_HOLD_MS)))
                 guard !Task.isCancelled else { return }
-                self?.hit(UInt32(key),true)
-                try? await Task.sleep(nanoseconds: UInt64(gap)*1_000_000)
+                self?.hit(UInt32(step.key), true)
+                try? await Task.sleep(for: .milliseconds(Int(step.gap_ms)))
             }
             if !Task.isCancelled { self?.playing = false }
         }
